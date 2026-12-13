@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import styles from "./reservations.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
-import { getReservations } from "../../../api/library";
+import { decideReservation, getReservations } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import ReservationModal from "../components/ReservationModal";
 
 /* ---------- HELPERS ---------- */
@@ -66,7 +67,7 @@ function ReservationsContent({ data }) {
 
   const approvedConflict = (r) => items.find((o) => o.status === "disetujui" && sameSlot(o, r));
 
-  const decide = (r, status) => {
+  const decide = async (r, status) => {
     if (status === "disetujui") {
       const clash = approvedConflict(r);
       if (clash) {
@@ -74,6 +75,15 @@ function ReservationsContent({ data }) {
           type: "error",
           text: `Tidak bisa disetujui: ${r.room} pada ${r.time} sudah dipesan ${clash.name}.`,
         });
+        return;
+      }
+    }
+    if (isApiMode) {
+      try {
+        await decideReservation(r.id, status);
+      } catch (err) {
+        setSelectedId(null);
+        setNotice({ type: "error", text: err.message });
         return;
       }
     }

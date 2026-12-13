@@ -112,7 +112,8 @@ function SearchSelect({ id, value, onChange, options, getLabel, renderOption, pl
   );
 }
 
-export default function AddLoanModal({ books, members, loans, stock, rules, today, onClose, onSave }) {
+export default function AddLoanModal({ books, members, loans, stock, rules, today, lockDate, onClose, onSave }) {
+  const [busy, setBusy] = useState(false);
   const [member, setMember] = useState(null);
   const [book, setBook] = useState(null);
   const [dateStr, setDateStr] = useState(() => toInputDate(today));
@@ -141,7 +142,7 @@ export default function AddLoanModal({ books, members, loans, stock, rules, toda
   const dueDate = borrowDate ? addDays(borrowDate, duration) : null;
   const bookAvail = book ? available[book.id] : 0;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!member) return setError("Pilih peminjam dari daftar anggota.");
     if (!member.verified) return setError(`${member.name} belum terverifikasi, tidak dapat meminjam buku.`);
@@ -152,7 +153,13 @@ export default function AddLoanModal({ books, members, loans, stock, rules, toda
     if (loans.some((l) => l.member.id === member.id && l.book.id === book.id))
       return setError(`${member.name} masih meminjam "${book.title}".`);
 
-    onSave({ bookId: book.id, memberId: member.id, borrowDate, durationDays: duration });
+    setBusy(true);
+    try {
+      await onSave({ bookId: book.id, memberId: member.id, borrowDate, durationDays: duration });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
   };
 
   return (
@@ -275,6 +282,8 @@ export default function AddLoanModal({ books, members, loans, stock, rules, toda
               className={`${styles.input} ${styles.dateInput}`}
               value={dateStr}
               max={toInputDate(today)}
+              disabled={lockDate}
+              title={lockDate ? "Server mencatat tanggal pinjam sebagai hari ini" : undefined}
               onChange={(e) => {
                 setDateStr(e.target.value);
                 setError("");
@@ -322,7 +331,7 @@ export default function AddLoanModal({ books, members, loans, stock, rules, toda
           <button type="button" className={styles.ghost} onClick={onClose}>
             Batal
           </button>
-          <button type="submit" className={styles.primary}>
+          <button type="submit" className={styles.primary} disabled={busy}>
             Simpan Peminjaman
           </button>
         </footer>

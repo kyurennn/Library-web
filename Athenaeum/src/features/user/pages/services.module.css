@@ -520,3 +520,37 @@
     font-size: 28px;
   }
 }
+
+/* Isian tambahan untuk reservasi lewat API */
+.bookingFields {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bookingFields label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: #6b7c96;
+}
+
+.bookingFields input,
+.bookingFields select {
+  background: #090e1a;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  color: #cbd5e1;
+  padding: 9px 10px;
+  color-scheme: dark;
+}
+
+.bookingNotice {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #34d399;
+}
+
+.bookingError {
+  color: #fb7185;
+}

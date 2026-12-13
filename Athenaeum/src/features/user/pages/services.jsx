@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
 import styles from "./services.module.css";
+import { useFetch } from "../../../hooks/useFetch";
+import DataState from "../../../components/DataState";
+import { isApiMode } from "../../../api/client";
+import { createReservation, getMyReservations, getRooms } from "../../../api/library";
 import imgPribadi from "../../../assets/ruangan/ruangan-pribadi.jpg";
 import imgMeeting from "../../../assets/ruangan/ruangan-meeting.jpg";
 
@@ -84,6 +88,31 @@ const TERMS = [
   { title: "Pembatalan", desc: "Batalkan paling lambat 1 jam sebelum sesi dimulai." },
 ];
 
+/* ---------- MODE API ---------- */
+const ROOM_TYPE = { pribadi: "PRIVATE", meeting: "MEETING" };
+const STATUS_TEXT = { PENDING: "Menunggu persetujuan", APPROVED: "Disetujui", REJECTED: "Ditolak" };
+const fmtSchedule = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short", year: "numeric" });
+
+const toInputDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const daysFromToday = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return toInputDate(d);
+};
+
+const toMyReservation = (r) => ({
+  id: r.id,
+  room: r.room,
+  schedule: `${fmtSchedule.format(new Date(`${r.date}T00:00`))} · ${r.time}`,
+  status: STATUS_TEXT[r.status],
+});
+
+// Mode mock tidak memanggil apa pun.
+const loadServices = isApiMode
+  ? (signal) => Promise.all([getRooms(signal), getMyReservations(signal)])
+  : () => Promise.resolve(null);
+
 export default function Services() {
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -91,11 +120,68 @@ export default function Services() {
 
   const [selectedSlots, setSelectedSlots] = useState({ pribadi: null, meeting: null });
 
+  const { data: api, error, loading, reload } = useFetch(loadServices);
+  const [created, setCreated] = useState([]);
+  const [forms, setForms] = useState({});
+  const [notices, setNotices] = useState({});
+  const [busy, setBusy] = useState(null);
+
+  const formOf = (cardId) => ({ roomId: "", date: daysFromToday(1), people: "", purpose: "", ...forms[cardId] });
+  const setField = (cardId, field, value) =>
+    setForms((prev) => ({ ...prev, [cardId]: { ...prev[cardId], [field]: value } }));
+
   const handleSelectSlot = (roomId, time) => {
     setSelectedSlots((prev) => ({
       ...prev,
       [roomId]: prev[roomId] === time ? null : time,
     }));
+  };
+
+  if (isApiMode && (loading || error || !api)) {
+    return (
+      <div className={styles.container}>
+        <DataState loading={!error} error={error} onRetry={reload} label="Memuat ruangan..." />
+      </div>
+    );
+  }
+
+  const [roomData, myList] = api ?? [null, []];
+  const myReservations = isApiMode ? [...created, ...myList].map(toMyReservation) : MY_RESERVATIONS;
+  const slots = isApiMode
+    ? roomData.timeSlots.map((t) => ({ value: t.id, label: t.label }))
+    : TIME_SLOTS.map((t) => ({ value: t, label: t }));
+  const roomsOfType = (cardId) => (roomData?.rooms ?? []).filter((r) => r.type === ROOM_TYPE[cardId]);
+
+  const handleSubmit = async (cardId) => {
+    const form = formOf(cardId);
+    const roomId = Number(form.roomId || roomsOfType(cardId)[0]?.id);
+    const slotId = selectedSlots[cardId];
+    const people = Number(cardId === "pribadi" ? 1 : form.people);
+    const show = (type, text) => setNotices((prev) => ({ ...prev, [cardId]: { type, text } }));
+
+    if (!slotId) return show("error", "Pilih sesi jadwal terlebih dahulu.");
+    if (!form.date) return show("error", "Tanggal wajib diisi.");
+    if (!Number.isInteger(people) || people < 1) return show("error", "Jumlah peserta wajib diisi.");
+    if (!form.purpose.trim()) return show("error", "Keperluan wajib diisi.");
+
+    setBusy(cardId);
+    try {
+      const reservation = await createReservation({
+        roomId,
+        slotId,
+        date: form.date,
+        people,
+        purpose: form.purpose.trim(),
+      });
+      setCreated((prev) => [reservation, ...prev]);
+      setSelectedSlots((prev) => ({ ...prev, [cardId]: null }));
+      setField(cardId, "purpose", "");
+      show("ok", "Reservasi diajukan. Menunggu persetujuan staf.");
+    } catch (err) {
+      show("error", err.message);
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
@@ -117,8 +203,8 @@ export default function Services() {
           </div>
           <div className={styles.statDivider} />
           <div className={styles.statCol}>
-            <span className={styles.statLabel}>SESI TERSEDIA HARI INI</span>
-            <span className={styles.statValue}>6 Sesi</span>
+            <span className={styles.statLabel}>{isApiMode ? "SESI PER HARI" : "SESI TERSEDIA HARI INI"}</span>
+            <span className={styles.statValue}>{isApiMode ? slots.length : 6} Sesi</span>
           </div>
         </div>
       </section>
@@ -177,16 +263,17 @@ export default function Services() {
                 <div className={styles.sessionSection}>
                   <div className={styles.sessionLabel}>PILIH SESI JADWAL:</div>
                   <div className={styles.slotGrid}>
-                    {TIME_SLOTS.map((time) => {
-                      const isBooked = time === room.bookedSlot;
-                      const isSelected = activeSlot === time;
+                    {slots.map(({ value, label: time }) => {
+                      // Mode API: bentrok diperiksa server saat diajukan.
+                      const isBooked = !isApiMode && time === room.bookedSlot;
+                      const isSelected = activeSlot === value;
 
                       return (
                         <button
-                          key={time}
+                          key={value}
                           type="button"
                           disabled={isBooked}
-                          onClick={() => handleSelectSlot(room.id, time)}
+                          onClick={() => handleSelectSlot(room.id, value)}
                           className={`${styles.slotBtn} ${isSelected ? styles.slotBtnSelected : ""} ${isBooked ? styles.slotBtnBooked : ""
                             }`}
                           title={isBooked ? "Sesi sudah dipesan" : `Pilih sesi ${time}`}
@@ -198,7 +285,64 @@ export default function Services() {
                   </div>
                 </div>
 
-                <button type="button" className={styles.submitBtn}>
+                {isApiMode && (
+                  <div className={styles.bookingFields}>
+                    <label>
+                      Ruangan
+                      <select value={formOf(room.id).roomId} onChange={(e) => setField(room.id, "roomId", e.target.value)}>
+                        {roomsOfType(room.id).map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} ({r.capacityMin === r.capacityMax ? r.capacityMax : `${r.capacityMin}–${r.capacityMax}`} orang)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Tanggal
+                      <input
+                        type="date"
+                        min={daysFromToday(0)}
+                        value={formOf(room.id).date}
+                        onChange={(e) => setField(room.id, "date", e.target.value)}
+                      />
+                    </label>
+                    {room.isGroup && (
+                      <label>
+                        Jumlah peserta
+                        <input
+                          type="number"
+                          min="1"
+                          value={formOf(room.id).people}
+                          onChange={(e) => setField(room.id, "people", e.target.value)}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Keperluan
+                      <input
+                        type="text"
+                        value={formOf(room.id).purpose}
+                        onChange={(e) => setField(room.id, "purpose", e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {notices[room.id] && (
+                  <p
+                    role="status"
+                    className={`${styles.bookingNotice} ${notices[room.id].type === "error" ? styles.bookingError : ""}`}
+                  >
+                    {notices[room.id].text}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className={styles.submitBtn}
+                  disabled={busy === room.id}
+                  onClick={isApiMode ? () => handleSubmit(room.id) : undefined}
+                >
                   Ajukan Reservasi
                 </button>
               </div>
@@ -212,7 +356,8 @@ export default function Services() {
         <div className={styles.infoCard}>
           <h2 className={styles.infoCardTitle}>Reservasi Saya</h2>
           <div className={styles.reservationList}>
-            {MY_RESERVATIONS.map((res) => (
+            {myReservations.length === 0 && <p className={styles.resSchedule}>Belum ada reservasi.</p>}
+            {myReservations.map((res) => (
               <div key={res.id} className={styles.reservationItem}>
                 <div className={styles.resLeft}>
                   <div className={styles.resRoomName}>{res.room}</div>

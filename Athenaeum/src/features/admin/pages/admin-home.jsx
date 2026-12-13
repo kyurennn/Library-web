@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { useFetch } from "../../../hooks/useFetch";
 import { getAdminDashboard } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import styles from "./admin-home.module.css";
 
 /* ─────────────────────────────────────────
@@ -63,7 +64,9 @@ const CloseIcon = () => (
    BAR CHART (pure SVG, zero deps)
 ───────────────────────────────────────── */
 function BarChart({ days }) {
-  const W = 520, H = 230, L = 36, R = 8, T = 12, B = 28, MAX = 130;
+  const W = 520, H = 230, L = 36, R = 8, T = 12, B = 28;
+  const MAX = isApiMode ? Math.ceil(Math.max(1, ...days.flatMap((d) => [d.borrowed, d.returned])) / 4) * 4 : 130;
+  const ticks = isApiMode ? [0, 1, 2, 3, 4].map((n) => (n * MAX) / 4) : [0, 30, 60, 90, 120];
   const innerW = W - L - R;
   const innerH = H - T - B;
   const slot = innerW / days.length;
@@ -79,7 +82,7 @@ function BarChart({ days }) {
       aria-label="Grafik batang jumlah buku dipinjam dan dikembalikan 7 hari terakhir"
     >
       {/* grid lines */}
-      {[0, 30, 60, 90, 120].map((tick) => (
+      {ticks.map((tick) => (
         <g key={tick}>
           <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#111d33" strokeWidth="1" />
           <text x={L - 7} y={y(tick) + 4} textAnchor="end" fontSize="10" fill="#475569">
@@ -297,9 +300,11 @@ function DashboardContent({ data, user }) {
           <span className={`${styles.statValue} ${styles.cyan}`}>
             {nf.format(stats.activeLoans)} <small>Eks</small>
           </span>
-          <span className={styles.statNote} data-tone="green">
-            +4,2% dari minggu lalu
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="green">
+              +4,2% dari minggu lalu
+            </span>
+          )}
         </div>
 
         {/* Terlambat */}
@@ -308,9 +313,11 @@ function DashboardContent({ data, user }) {
           <span className={`${styles.statValue} ${styles.red}`}>
             {nf.format(stats.overdue)} <small>Eks</small>
           </span>
-          <span className={styles.statNote} data-tone="red">
-            −1,8% penanganan denda
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="red">
+              −1,8% penanganan denda
+            </span>
+          )}
         </div>
 
         {/* Reservasi Menunggu */}
@@ -331,9 +338,11 @@ function DashboardContent({ data, user }) {
           <span className={`${styles.statValue} ${styles.green}`}>
             {nf.format(stats.activeMembers)} <small>Orang</small>
           </span>
-          <span className={styles.statNote} data-tone="green">
-            +12 anggota hari ini
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="green">
+              +12 anggota hari ini
+            </span>
+          )}
         </div>
       </section>
 
@@ -438,10 +447,10 @@ function DashboardContent({ data, user }) {
                     <span
                       className={styles.pill}
                       data-tone="amber"
-                      aria-label="Jatuh tempo hari ini"
+                      aria-label={late === 0 ? "Jatuh tempo hari ini" : `Jatuh tempo ${-late} hari lagi`}
                     >
                       <i className={styles.dot} />
-                      Hari Ini
+                      {late === 0 ? "Hari Ini" : `${-late} hari lagi`}
                     </span>
                   )}
                 </li>

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import styles from "./loans.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
-import { getBooks, getLoans } from "../../../api/library";
+import { createLoan, getBooks, getLoans, returnLoan } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import BookThumb from "../components/BookThumb";
 import AddLoanModal from "../components/AddLoanModal";
 import {
@@ -70,11 +71,16 @@ function downloadCsv(filename, rows) {
 
 /* ---------- ISI HALAMAN ---------- */
 function LoansContent({ books, loanData }) {
-  const { rules, stock, members } = loanData;
+  const { rules, members } = loanData;
+  const stock = useMemo(
+    () => loanData.stock ?? Object.fromEntries(books.map((b) => [b.id, b.stock])),
+    [loanData, books]
+  );
   const [today] = useState(() => startOfDay(new Date()));
 
-  // Hanya buku yang memiliki gambar cover di books.json
-  const loanableBooks = useMemo(() => books.filter(hasImageCover), [books]);
+  // Mock: hanya buku bergambar (yang punya data stok). API: semua buku.
+  const loanableBooks = useMemo(() => (isApiMode ? books : books.filter(hasImageCover)), [books]);
+  const [busyId, setBusyId] = useState(null);
 
   const [items, setItems] = useState(() => hydrateLoans(loanData.loans, books, members, today));
   const [summary, setSummary] = useState(loanData.summary);
@@ -116,7 +122,19 @@ function LoansContent({ books, loanData }) {
   }, [rows, filter, query]);
 
   /* ---------- AKSI ---------- */
-  const handleReturn = (row) => {
+  const handleReturn = async (row) => {
+    let fine = row.status.fine;
+    if (isApiMode) {
+      setBusyId(row.id);
+      try {
+        fine = (await returnLoan(row.id)).fineAmount;
+      } catch (err) {
+        setNotice({ type: "error", text: err.message });
+        return;
+      } finally {
+        setBusyId(null);
+      }
+    }
     setItems((list) => list.filter((l) => l.id !== row.id));
     setSummary((s) => ({
       activeLoans: s.activeLoans - 1,
@@ -126,20 +144,24 @@ function LoansContent({ books, loanData }) {
     setNotice({
       type: "ok",
       text:
-        row.status.fine > 0
-          ? `"${row.book.title}" dikembalikan oleh ${row.member.name}. Denda ${fmtRupiah(row.status.fine)} dilunasi.`
+        fine > 0
+          ? `"${row.book.title}" dikembalikan oleh ${row.member.name}. Denda ${fmtRupiah(fine)} dilunasi.`
           : `"${row.book.title}" dikembalikan oleh ${row.member.name} tepat waktu.`,
     });
   };
 
-  const handleAdd = ({ bookId, memberId, borrowDate, durationDays }) => {
-    const nextId = Math.max(0, ...items.map((l) => l.id)) + 1;
-    const [loan] = hydrateLoans(
-      [{ id: nextId, bookId, memberId, borrowOffset: diffDays(borrowDate, today), durationDays }],
-      books,
-      members,
-      today
-    );
+  // Error dari server dilempar ke modal supaya tampil di sana.
+  const handleAdd = async ({ bookId, memberId, borrowDate, durationDays }) => {
+    const raw = isApiMode
+      ? await createLoan({ bookId, memberId: members.find((m) => m.id === memberId).userId, durationDays })
+      : {
+          id: Math.max(0, ...items.map((l) => l.id)) + 1,
+          bookId,
+          memberId,
+          borrowOffset: diffDays(borrowDate, today),
+          durationDays,
+        };
+    const [loan] = hydrateLoans([raw], books, members, today);
     setItems((list) => [...list, loan]);
     const st = loanStatus(loan, today, rules);
     setSummary((s) => ({
@@ -329,6 +351,7 @@ function LoansContent({ books, loanData }) {
                     <button
                       type="button"
                       className={styles.returnBtn}
+                      disabled={busyId === r.id}
                       onClick={() => handleReturn(r)}
                       aria-label={`Tandai "${r.book.title}" oleh ${r.member.name} sudah dikembalikan`}
                     >
@@ -356,6 +379,7 @@ function LoansContent({ books, loanData }) {
           stock={stock}
           rules={rules}
           today={today}
+          lockDate={isApiMode}
           onClose={() => setShowAdd(false)}
           onSave={handleAdd}
         />

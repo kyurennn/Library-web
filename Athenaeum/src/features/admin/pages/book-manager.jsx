@@ -2,7 +2,8 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./book-manager.module.css";
 import { useFetch } from "../../../hooks/useFetch";
-import { getBooks } from "../../../api/library";
+import { createBook, deleteBook, getBooks, getCategories, getLibraryStats } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import { COVERS } from "../../../assets/images";
 
 // Format data dari API agar memiliki struktur seragam
@@ -14,6 +15,7 @@ export function formatBookItem(b) {
     year: b.year || "2024",
     shelf: b.location ? b.location.split(",")[0].trim() : "Rak A-01",
     category: b.category || "Fiksi & Sastra",
+    categoryId: b.categoryId,
     status: b.status || "tersedia",
     cover: b.cover && COVERS[b.cover] ? COVERS[b.cover] : null,
   };
@@ -42,17 +44,38 @@ function getInitials(text) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+const nf = new Intl.NumberFormat("id-ID");
+
+/** Kategori dan statistik koleksi dari server (mode API saja). */
+function useLibraryInfo() {
+  const [info, setInfo] = useState({ categories: [], stats: null });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!isApiMode) return;
+    const controller = new AbortController();
+    Promise.all([getCategories(controller.signal), getLibraryStats(controller.signal)])
+      .then(([categories, stats]) => setInfo({ categories, stats }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [version]);
+  return { ...info, refresh: () => setVersion((v) => v + 1) };
+}
+
 export default function BookManager() {
   const navigate = useNavigate();
   const { data, loading: fetchLoading, error, reload } = useFetch(getBooks);
   const [books, setBooks] = useState(() => adminBooksCache || []);
   const [searchTerm, setSearchTerm] = useState("");
+  const { categories, stats, refresh: refreshStats } = useLibraryInfo();
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const loading = !adminBooksCache && fetchLoading;
 
   // Sinkronkan data hasil fetch API ke state & cache lokal
   useEffect(() => {
-    if (data && !adminBooksCache) {
+    // Mode API: selalu ikuti server. Mock: pertahankan perubahan di memori.
+    if (data && (isApiMode || !adminBooksCache)) {
       const formatted = (Array.isArray(data) ? data : []).map(formatBookItem);
       adminBooksCache = formatted;
       setBooks(formatted);
@@ -141,6 +164,8 @@ export default function BookManager() {
       status: "tersedia",
     });
     setFormErrors({});
+    setActionError("");
+    if (isApiMode) setFormValues((prev) => ({ ...prev, categoryId: String(categories[0]?.id ?? "") }));
     setModal({ type: "add", book: null });
   };
 
@@ -151,6 +176,7 @@ export default function BookManager() {
 
   // Buka Modal Hapus
   const handleOpenDelete = (book) => {
+    setActionError("");
     setModal({ type: "delete", book });
   };
 
@@ -166,11 +192,35 @@ export default function BookManager() {
   };
 
   // Simpan Tambah Buku Baru
-  const handleSubmitAdd = (e) => {
+  const handleSubmitAdd = async (e) => {
     e.preventDefault();
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      return;
+    }
+
+    if (isApiMode) {
+      setBusy(true);
+      setActionError("");
+      try {
+        const created = await createBook({
+          title: formValues.title.trim(),
+          author: formValues.author.trim(),
+          publishYear: Number(formValues.year.trim()),
+          shelf: formValues.shelf.trim(),
+          categoryId: Number(formValues.categoryId),
+          coverType: "GRAPHIC",
+        });
+        adminBooksCache = [formatBookItem(created), ...books];
+        setBooks(adminBooksCache);
+        refreshStats();
+        handleCloseModal();
+      } catch (err) {
+        setActionError(err.message);
+      } finally {
+        setBusy(false);
+      }
       return;
     }
 
@@ -194,8 +244,20 @@ export default function BookManager() {
   };
 
   // Konfirmasi Hapus Buku
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!modal.book) return;
+    if (isApiMode) {
+      setBusy(true);
+      try {
+        await deleteBook(modal.book.id);
+        refreshStats();
+      } catch (err) {
+        setActionError(err.message);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     adminBooksCache = books.filter((b) => b.id !== modal.book.id);
     setBooks(adminBooksCache);
     handleCloseModal();
@@ -207,7 +269,7 @@ export default function BookManager() {
       <section className={styles.statsCard}>
         <div className={styles.statCol}>
           <span className={styles.statLabel}>TOTAL KOLEKSI</span>
-          <span className={styles.statValue}>42.850 Buku</span>
+          <span className={styles.statValue}>{isApiMode ? `${stats ? nf.format(stats.copies) : "-"} Buku` : "42.850 Buku"}</span>
         </div>
 
         <div className={styles.statDivider} />
@@ -215,7 +277,7 @@ export default function BookManager() {
         <div className={styles.statCol}>
           <span className={styles.statLabel}>TOTAL JUDUL</span>
           <span className={`${styles.statValue} ${styles.statValueSecondary}`}>
-            38.120 Judul
+            {isApiMode ? `${stats ? nf.format(stats.titles) : "-"} Judul` : "38.120 Judul"}
           </span>
         </div>
 
@@ -223,7 +285,9 @@ export default function BookManager() {
 
         <div className={styles.statCol}>
           <span className={styles.statLabel}>SIAP DIPINJAM</span>
-          <span className={styles.statValue}>37.320 Eks</span>
+          <span className={styles.statValue}>
+            {isApiMode ? `${stats ? nf.format(Math.max(0, stats.copies - stats.activeLoans)) : "-"} Eks` : "37.320 Eks"}
+          </span>
         </div>
       </section>
 
@@ -465,6 +529,23 @@ export default function BookManager() {
                   </div>
                 </div>
 
+                {isApiMode ? (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
+                  <select
+                    className={styles.formInput}
+                    value={formValues.categoryId}
+                    onChange={(e) => handleInputChange("categoryId", e.target.value)}
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {formErrors.categoryId && <span className={styles.formErrorText}>{formErrors.categoryId}</span>}
+                </div>
+              ) : (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
                   <div className={styles.cardOptionsGrid}>
@@ -495,6 +576,12 @@ export default function BookManager() {
                     </div>
                   </div>
                 </div>
+                )}
+                {actionError && (
+                  <span className={styles.formErrorText} role="alert">
+                    {actionError}
+                  </span>
+                )}
               </div>
 
               <div className={styles.modalFooter}>
@@ -505,7 +592,7 @@ export default function BookManager() {
                 >
                   Batal
                 </button>
-                <button type="submit" className={styles.saveBtn}>
+                <button type="submit" className={styles.saveBtn} disabled={busy}>
                   Simpan Buku
                 </button>
               </div>
@@ -537,6 +624,11 @@ export default function BookManager() {
                 <strong style={{ color: "#ffffff" }}>"{modal.book.title}"</strong> karya{" "}
                 {modal.book.author}? Tindakan ini tidak dapat dibatalkan.
               </p>
+              {actionError && (
+                <span className={styles.formErrorText} role="alert">
+                  {actionError}
+                </span>
+              )}
             </div>
             <div className={styles.modalFooter}>
               <button
@@ -549,6 +641,7 @@ export default function BookManager() {
               <button
                 type="button"
                 className={styles.confirmDeleteBtn}
+                disabled={busy}
                 onClick={handleConfirmDelete}
               >
                 Hapus Buku
@@ -604,9 +697,11 @@ export default function BookManager() {
                   </div>
                   <div className={styles.detailMeta}>
                     <strong>Kategori:</strong>{" "}
-                    {modal.book.category === "nonfiksi"
-                      ? "Sains & Komputer"
-                      : "Fiksi & Sastra"}
+                    {isApiMode
+                      ? modal.book.category
+                      : modal.book.category === "nonfiksi"
+                        ? "Sains & Komputer"
+                        : "Fiksi & Sastra"}
                   </div>
                   <div className={styles.detailMeta}>
                     <strong>Status:</strong>{" "}
@@ -619,7 +714,9 @@ export default function BookManager() {
                     >
                       {modal.book.status === "dipinjam"
                         ? "Sedang Dipinjam"
-                        : "Siap Dipinjam"}
+                        : modal.book.status === "tidak-tersedia"
+                          ? "Tidak Tersedia"
+                          : "Siap Dipinjam"}
                     </span>
                   </div>
                 </div>

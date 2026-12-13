@@ -1,7 +1,8 @@
 // src/features/admin/pages/staff-manager.jsx
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { getStaff } from "../../../api/library";
+import { createStaff, deleteStaff, getStaff, setStaffActive, updateStaff } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import AT from "../../../assets/profile/AT.png";
 import styles from "./staff-manager.module.css";
 
@@ -216,9 +217,11 @@ function DeleteConfirmModal({ isOpen, staff, onClose, onConfirm }) {
             </div>
           </div>
 
-          <p style={{ margin: "14px 0 0", fontSize: 12.5, color: "#94a3b8" }}>
-            * Perubahan hanya berlangsung di memori sesi browser dan data akan dipulihkan jika halaman dimuat ulang.
-          </p>
+          {!isApiMode && (
+            <p style={{ margin: "14px 0 0", fontSize: 12.5, color: "#94a3b8" }}>
+              * Perubahan hanya berlangsung di memori sesi browser dan data akan dipulihkan jika halaman dimuat ulang.
+            </p>
+          )}
         </div>
 
         <div className={styles.modalActions}>
@@ -677,6 +680,7 @@ export default function StaffManager() {
   const currentAdmin = user || { name: "Agnes Tachyon", role: "admin", id: "ADM-01" };
 
   const isSelf = (staff) => {
+    if (isApiMode) return staff.userId === user.id;
     return (
       staff.name === currentAdmin.name ||
       staff.email === currentAdmin.email ||
@@ -715,7 +719,18 @@ export default function StaffManager() {
     setFormModalState({ isOpen: true, mode: "add", staff: null });
   };
 
-  const handleAddSubmit = (newStaff) => {
+  // Mode API: jalankan aksi di server; tampilkan toast dan kembalikan null bila ditolak.
+  const onServer = async (action, fallback) => {
+    if (!isApiMode) return fallback;
+    try {
+      return (await action()) ?? fallback;
+    } catch (err) {
+      addToast(err.message, "error", "Gagal Menyimpan");
+      return null;
+    }
+  };
+
+  const handleAddSubmit = async (newStaff) => {
     const idExists = staffList.some((s) => normalizeId(s.id) === normalizeId(newStaff.id));
     if (idExists) {
       addToast(`ID Staff #${newStaff.id} sudah digunakan.`, "error", "Gagal Menambahkan");
@@ -728,7 +743,10 @@ export default function StaffManager() {
       return;
     }
 
-    setStaffList((prev) => [newStaff, ...prev]);
+    const saved = await onServer(() => createStaff(newStaff), newStaff);
+    if (!saved) return;
+
+    setStaffList((prev) => [saved, ...prev]);
     setFormModalState({ isOpen: false, mode: "add", staff: null });
     addToast(`Staf baru "${newStaff.name}" (${newStaff.role}) berhasil ditambahkan ke sistem.`, "success", "Staf Ditambahkan");
   };
@@ -737,7 +755,7 @@ export default function StaffManager() {
     setFormModalState({ isOpen: true, mode: "edit", staff });
   };
 
-  const handleEditSubmit = (updatedStaff) => {
+  const handleEditSubmit = async (updatedStaff) => {
     const originalStaff = formModalState.staff;
     const activeAdmins = getActiveAdminsCount();
 
@@ -757,14 +775,17 @@ export default function StaffManager() {
       return;
     }
 
+    const saved = await onServer(() => updateStaff(originalStaff.userId, updatedStaff), updatedStaff);
+    if (!saved) return;
+
     setStaffList((prev) =>
-      prev.map((s) => (normalizeId(s.id) === normalizeId(originalStaff.id) ? updatedStaff : s))
+      prev.map((s) => (normalizeId(s.id) === normalizeId(originalStaff.id) ? saved : s))
     );
     setFormModalState({ isOpen: false, mode: "edit", staff: null });
     addToast(`Data staf "${updatedStaff.name}" berhasil diperbarui.`, "success", "Pembaruan Berhasil");
   };
 
-  const handleToggleStatus = (staff) => {
+  const handleToggleStatus = async (staff) => {
     if (staff.status === "Aktif") {
       if (isSelf(staff)) {
         addToast("Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang aktif digunakan.", "warning", "Operasi Ditolak");
@@ -774,11 +795,13 @@ export default function StaffManager() {
         addToast("Ketentuan sistem: Minimal satu Administrator aktif wajib dipertahankan.", "error", "Operasi Ditolak");
         return;
       }
+      if (!(await onServer(() => setStaffActive(staff.userId, false), staff))) return;
       setStaffList((prev) =>
         prev.map((s) => (normalizeId(s.id) === normalizeId(staff.id) ? { ...s, status: "Nonaktif" } : s))
       );
       addToast(`Status staf "${staff.name}" diubah menjadi Nonaktif.`, "warning", "Staf Dinonaktifkan");
     } else {
+      if (!(await onServer(() => setStaffActive(staff.userId, true), staff))) return;
       setStaffList((prev) =>
         prev.map((s) => (normalizeId(s.id) === normalizeId(staff.id) ? { ...s, status: "Aktif" } : s))
       );
@@ -798,7 +821,12 @@ export default function StaffManager() {
     setDeleteModalState({ isOpen: true, staff });
   };
 
-  const handleConfirmDelete = (staff) => {
+  const handleConfirmDelete = async (staff) => {
+    // deleteStaff tidak mengembalikan data, jadi onServer memberi fallback bila berhasil
+    if (!(await onServer(() => deleteStaff(staff.userId), staff))) {
+      setDeleteModalState({ isOpen: false, staff: null });
+      return;
+    }
     setStaffList((prev) => prev.filter((s) => normalizeId(s.id) !== normalizeId(staff.id)));
     setDeleteModalState({ isOpen: false, staff: null });
     addToast(`Staf "${staff.name}" berhasil dihapus dari sistem.`, "success", "Staf Dihapus");
