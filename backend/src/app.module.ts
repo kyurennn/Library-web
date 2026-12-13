@@ -9,6 +9,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { EventsModule } from './events/events.module';
 import { LibraryModule } from './library/library.module';
 import { RoomsModule } from './rooms/rooms.module';
+import { ReservationsModule } from './reservations/reservations.module';
 import { StaffModule } from './staff/staff.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -28,6 +29,7 @@ import { PrismaModule } from './prisma/prisma.module';
     EventsModule,
     LibraryModule,
     RoomsModule,
+    ReservationsModule,
     StaffModule,
     DashboardModule,
   ],
