@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import styles from "./edit-book.module.css";
-import { getAdminBooks, updateAdminBook } from "./book-manager";
+import { formatBookItem, getAdminBooks, updateAdminBook } from "./book-manager";
+import { getCategories, updateBook } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 
 function getInitials(text) {
   if (!text) return "BK";
@@ -27,8 +29,21 @@ export default function EditBook() {
     shelf: bookData?.shelf || "",
     category: bookData?.category || "fiksi",
     status: bookData?.status || "tersedia",
+    categoryId: String(bookData?.categoryId ?? ""),
   }));
   const [formErrors, setFormErrors] = useState({});
+  const [categories, setCategories] = useState([]);
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isApiMode) return;
+    const controller = new AbortController();
+    getCategories(controller.signal)
+      .then(setCategories)
+      .catch((err) => err.name !== "AbortError" && setActionError(err.message));
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!bookData) {
@@ -83,11 +98,32 @@ export default function EditBook() {
     return errors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      return;
+    }
+
+    if (isApiMode) {
+      setBusy(true);
+      setActionError("");
+      try {
+        const saved = await updateBook(bookData.id, {
+          title: formValues.title.trim(),
+          author: formValues.author.trim(),
+          publishYear: Number(formValues.year.trim()),
+          shelf: formValues.shelf.trim(),
+          categoryId: Number(formValues.categoryId),
+          status: formValues.status === "tersedia" ? "AVAILABLE" : "UNAVAILABLE",
+        });
+        updateAdminBook(formatBookItem(saved));
+        navigate("/admin/books");
+      } catch (err) {
+        setActionError(err.message);
+        setBusy(false);
+      }
       return;
     }
 
@@ -200,6 +236,23 @@ export default function EditBook() {
             </div>
 
             {/* Kategori Koleksi */}
+            {isApiMode ? (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
+                  <select
+                    className={styles.formInput}
+                    value={formValues.categoryId}
+                    onChange={(e) => handleInputChange("categoryId", e.target.value)}
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  {formErrors.categoryId && <span className={styles.formErrorText}>{formErrors.categoryId}</span>}
+                </div>
+              ) : (
             <div className={styles.formGroup}>
               <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
               <div className={styles.cardOptionsGrid}>
@@ -233,6 +286,8 @@ export default function EditBook() {
               </div>
             </div>
 
+            )}
+
             {/* Status Ketersediaan */}
             <div className={styles.formGroup}>
               <label className={styles.formLabel}>STATUS KETERSEDIAAN</label>
@@ -253,20 +308,26 @@ export default function EditBook() {
 
                 <div
                   className={`${styles.selectCard} ${
-                    formValues.status === "dipinjam" ? styles.selectCardActive : ""
+                    formValues.status === (isApiMode ? "tidak-tersedia" : "dipinjam") ? styles.selectCardActive : ""
                   }`}
                   onClick={() =>
-                    setFormValues((prev) => ({ ...prev, status: "dipinjam" }))
+                    setFormValues((prev) => ({ ...prev, status: isApiMode ? "tidak-tersedia" : "dipinjam" }))
                   }
                 >
-                  <span className={styles.cardHead}>Sedang Dipinjam</span>
+                  <span className={styles.cardHead}>{isApiMode ? "Tidak Tersedia" : "Sedang Dipinjam"}</span>
                   <p className={styles.cardDesc}>
-                    Buku sedang dibawa oleh anggota perpustakaan
+                    {isApiMode ? "Ditarik sementara, tidak bisa dipinjam" : "Buku sedang dibawa oleh anggota perpustakaan"}
                   </p>
                 </div>
               </div>
             </div>
           </div>
+
+          {actionError && (
+            <span className={styles.formErrorText} role="alert">
+              {actionError}
+            </span>
+          )}
 
           {/* Footer Card */}
           <div className={styles.cardFooter}>
@@ -277,7 +338,7 @@ export default function EditBook() {
             >
               Batal
             </button>
-            <button type="submit" className={styles.saveBtn}>
+            <button type="submit" className={styles.saveBtn} disabled={busy}>
               Simpan Perubahan
             </button>
           </div>

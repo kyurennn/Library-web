@@ -3,7 +3,8 @@ import styles from "./dashboard.module.css";
 import { useAuth } from "../../auth/AuthContext";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
-import { getStaffDashboard, getReservations, getBooks, getLoans } from "../../../api/library";
+import { decideReservation, getStaffDashboard, getReservations, getBooks, getLoans } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import ReservationModal from "../components/ReservationModal";
 import BookThumb from "../components/BookThumb";
 import { hydrateLoans, loanStatus, startOfDay } from "../loanUtils";
@@ -67,7 +68,8 @@ function BarChart({ days }) {
   const R = 8;
   const T = 12;
   const B = 28;
-  const MAX = 120;
+  // Mock memakai skala tetap; data sungguhan diskalakan dari nilai terbesar.
+  const MAX = isApiMode ? Math.ceil(Math.max(1, ...days.flatMap((d) => [d.borrowed, d.returned])) / 4) * 4 : 120;
   const innerW = W - L - R;
   const innerH = H - T - B;
   const slot = innerW / days.length;
@@ -82,7 +84,7 @@ function BarChart({ days }) {
       role="img"
       aria-label="Grafik batang jumlah buku dipinjam dan dikembalikan selama 7 hari terakhir"
     >
-      {[0, 30, 60, 90, 120].map((tick) => (
+      {[0, 1, 2, 3, 4].map((n) => (n * MAX) / 4).map((tick) => (
         <g key={tick}>
           <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#1b2740" strokeWidth="1" />
           <text x={L - 8} y={y(tick) + 4} textAnchor="end" fontSize="10" fill="#64748b">
@@ -149,11 +151,20 @@ function DashboardContent({ data, reservationData, books, loanData }) {
         o.status === "disetujui" && o.id !== r.id && o.room === r.room && o.dayOffset === r.dayOffset && o.time === r.time
     );
 
-  const handleDecision = (reservation, decision) => {
+  const handleDecision = async (reservation, decision) => {
     if (decision === "disetujui") {
       const clash = clashOf(reservation);
       if (clash) {
         setNotice(`Tidak bisa disetujui: ${reservation.room} pada ${reservation.time} sudah dipesan ${clash.name}.`);
+        return;
+      }
+    }
+    if (isApiMode) {
+      try {
+        await decideReservation(reservation.id, decision);
+      } catch (err) {
+        setSelectedId(null);
+        setNotice(err.message);
         return;
       }
     }
@@ -199,18 +210,22 @@ function DashboardContent({ data, reservationData, books, loanData }) {
           <span className={`${styles.statValue} ${styles.cyan}`}>
             {nf.format(stats.activeLoans)} <small>Eks</small>
           </span>
-          <span className={styles.statNote} data-tone="green">
-            +4,2% dari minggu lalu
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="green">
+              +4,2% dari minggu lalu
+            </span>
+          )}
         </div>
         <div className={styles.stat}>
           <span className={styles.statLabel}>TERLAMBAT</span>
           <span className={`${styles.statValue} ${styles.red}`}>
             {nf.format(stats.overdue)} <small>Eks</small>
           </span>
-          <span className={styles.statNote} data-tone="red">
-            −1,8% penanganan denda
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="red">
+              −1,8% penanganan denda
+            </span>
+          )}
         </div>
         <div className={styles.stat}>
           <span className={styles.statLabel}>RESERVASI MENUNGGU</span>
@@ -226,9 +241,11 @@ function DashboardContent({ data, reservationData, books, loanData }) {
           <span className={`${styles.statValue} ${styles.green}`}>
             {nf.format(stats.activeMembers)} <small>Orang</small>
           </span>
-          <span className={styles.statNote} data-tone="green">
-            +12 anggota hari ini
-          </span>
+          {!isApiMode && (
+            <span className={styles.statNote} data-tone="green">
+              +12 anggota hari ini
+            </span>
+          )}
         </div>
       </section>
 

@@ -1,16 +1,81 @@
-import { fetchJson } from "./client";
+import { apiRequest, fetchJson, isApiMode } from "./client";
+import {
+  fromStaff,
+  toAdminDashboard,
+  toBook,
+  toEvent,
+  toLoan,
+  toLoanData,
+  toReservationData,
+  toRoomBoard,
+  toStaff,
+} from "./mappers";
 
-// Mock API dari file JSON di public/data/.
+/*
+ * Semua akses data aplikasi.
+ * Tanpa VITE_API_URL: Mock API dari file JSON di public/data/.
+ * Dengan VITE_API_URL: backend NestJS; hasilnya diterjemahkan ke bentuk yang sama.
+ */
 
-export const getBooks = (signal) => fetchJson("books.json", { signal });
-export const getLibrary = (signal) => fetchJson("library.json", { signal });
-export const getEvents = (signal) => fetchJson("events.json", { signal });
-export const getRooms = (signal) => fetchJson("rooms.json", { signal });
-export const getStaffDashboard = (signal) => fetchJson("staff-dashboard.json", { signal });
-export const getReservations = (signal) => fetchJson("reservations.json", { signal });
-export const getLoans = (signal) => fetchJson("loans.json", { signal });
-export const getAdminDashboard = (signal) => fetchJson("admin-dashboard.json", { signal });
-export const getStaff = async (signal) => {
+const mock = (file) => (signal) => fetchJson(file, { signal });
+
+/** fromApi dipakai pada mode API, file JSON pada mode mock. */
+const source = (file, fromApi) => (isApiMode ? fromApi : mock(file));
+
+/* ---------- buku & beranda ---------- */
+async function apiBooks(signal) {
+  const page = (n) => apiRequest(`/books?sort=newest&limit=100&page=${n}`, { signal });
+  const first = await page(1);
+  const rest = await Promise.all(Array.from({ length: first.meta.totalPages - 1 }, (_, i) => page(i + 2)));
+  return [first, ...rest].flatMap((r) => r.data).map(toBook);
+}
+
+export const getCategories = (signal) => apiRequest("/categories", { signal });
+
+async function apiLibrary(signal) {
+  const [categories, stats] = await Promise.all([getCategories(signal), apiRequest("/library/stats", { signal })]);
+  return {
+    categories: ["Semua Koleksi", ...categories.map((c) => c.name)],
+    stats: { totalCollection: stats.copies, totalTitles: stats.titles },
+    totalPages: 1,
+  };
+}
+
+export const getBooks = source("books.json", apiBooks);
+export const getLibrary = source("library.json", apiLibrary);
+export const getEvents = source("events.json", async (signal) =>
+  (await apiRequest("/events", { signal })).map(toEvent),
+);
+export const getRooms = source("rooms.json", (signal) => apiRequest("/rooms", { signal }));
+export const getLibraryStats = (signal) => apiRequest("/library/stats", { signal });
+
+/* ---------- peminjaman, reservasi, dashboard ---------- */
+export const getLoans = source("loans.json", async (signal) => {
+  const [loans, members] = await Promise.all([
+    apiRequest("/loans?status=ACTIVE", { signal }),
+    apiRequest("/members", { signal }),
+  ]);
+  return toLoanData(loans, members);
+});
+
+const apiReservationsWithRooms = (signal) =>
+  Promise.all([apiRequest("/reservations", { signal }), getRooms(signal)]);
+
+export const getReservations = source("reservations.json", async (signal) =>
+  toReservationData(...(await apiReservationsWithRooms(signal))),
+);
+export const getRoomReservations = source("room-reservations.json", async (signal) =>
+  toRoomBoard(...(await apiReservationsWithRooms(signal))),
+);
+
+const apiDashboard = (signal) => apiRequest("/dashboard?refresh=true", { signal });
+export const getStaffDashboard = source("staff-dashboard.json", apiDashboard);
+export const getAdminDashboard = source("admin-dashboard.json", async (signal) =>
+  toAdminDashboard(await apiDashboard(signal)),
+);
+
+/* ---------- staf ---------- */
+async function mockStaff(signal) {
   try {
     return await fetchJson("staff.json", { signal });
   } catch (err) {
@@ -18,4 +83,37 @@ export const getStaff = async (signal) => {
     if (adminData && adminData.staff) return adminData.staff;
     throw err;
   }
-};
+}
+
+export const getStaff = isApiMode
+  ? async (signal) => (await apiRequest("/staff?limit=100", { signal })).data.map(toStaff)
+  : mockStaff;
+
+/* ================= Perubahan data (hanya dipakai pada mode API) ================= */
+
+export const createBook = async (body) => toBook(await apiRequest("/books", { method: "POST", body }));
+export const updateBook = async (id, body) => toBook(await apiRequest(`/books/${id}`, { method: "PATCH", body }));
+export const deleteBook = (id) => apiRequest(`/books/${id}`, { method: "DELETE" });
+
+export const createLoan = async (body) => toLoan(await apiRequest("/loans", { method: "POST", body }));
+export const returnLoan = (id) => apiRequest(`/loans/${id}/return`, { method: "PATCH" });
+
+/** decision: "disetujui" | "ditolak" */
+export const decideReservation = (id, decision) =>
+  apiRequest(`/reservations/${id}/${decision === "disetujui" ? "approve" : "reject"}`, { method: "PATCH" });
+export const getMyReservations = (signal) => apiRequest("/reservations", { signal });
+export const createReservation = (body) => apiRequest("/reservations", { method: "POST", body });
+
+export const createStaff = async (staff) =>
+  toStaff(await apiRequest("/staff", { method: "POST", body: fromStaff(staff) }));
+export const updateStaff = async (userId, staff) =>
+  toStaff(await apiRequest(`/staff/${userId}`, { method: "PATCH", body: fromStaff(staff) }));
+export const setStaffActive = async (userId, isActive) =>
+  toStaff(await apiRequest(`/staff/${userId}/status`, { method: "PATCH", body: { isActive } }));
+export const deleteStaff = (userId) => apiRequest(`/staff/${userId}`, { method: "DELETE" });
+
+/* ---------- akun ---------- */
+export const loginRequest = (body) => apiRequest("/auth/login", { method: "POST", body });
+export const getMe = (signal) => apiRequest("/auth/me", { signal });
+export const updateMe = (body) => apiRequest("/auth/me", { method: "PATCH", body });
+export const changePassword = (body) => apiRequest("/auth/password", { method: "PATCH", body });

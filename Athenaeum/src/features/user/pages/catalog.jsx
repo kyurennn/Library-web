@@ -5,6 +5,7 @@ import styles from "./catalog.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks, getLibrary } from "../../../api/library";
+import { isApiMode } from "../../../api/client";
 import { COVERS } from "../../../assets/images";
 
 const ALL_CATEGORY = "Semua Koleksi";
@@ -357,7 +358,8 @@ export default function Catalog() {
         </div>
       )}
 
-      {/* 5. PAGINASI */}
+      {/* 5. PAGINASI (mock saja; mode API menampilkan semua hasil) */}
+      {!isApiMode && (
       <section className={styles.paginationBar}>
         <div className={styles.pageIndicator}>
           <span>Halaman</span>
@@ -430,6 +432,7 @@ export default function Catalog() {
           </button>
         </div>
       </section>
+      )}
     </main>
   );
 }

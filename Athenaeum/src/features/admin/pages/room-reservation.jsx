@@ -1,17 +1,9 @@
 // src/features/admin/pages/room-reservation.jsx
 import { useMemo } from "react";
 import { useFetch } from "../../../hooks/useFetch";
-import { fetchJson } from "../../../api/client";
+import { getRoomReservations } from "../../../api/library";
 import DataState from "../../../components/DataState";
 import styles from "./room-reservation.module.css";
-
-/* ─────────────────────────────────────────
-   DATA SOURCE
-   Didefinisikan di sini (bukan di api/library.js) supaya halaman ini
-   berdiri sendiri. Kalau nanti mau dipindah ke api/library.js, cukup
-   pindahkan baris di bawah ini.
-───────────────────────────────────────── */
-const getRoomReservations = (signal) => fetchJson("room-reservations.json", { signal });
 
 /* ─────────────────────────────────────────
    HELPERS

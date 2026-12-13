@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./profile.module.css";
 import { useAuth } from "../../auth/AuthContext";
+import { isApiMode } from "../../../api/client";
+import { changePassword, getMe, updateMe } from "../../../api/library";
 
 import MF from "../../../assets/profile/MF.jpg";
 
-const USER = {
+const fmtJoined = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
+
+const MOCK_USER = {
   name: "Kane Fukukitaru",
   email: "kane@email.com",
   memberId: "LIB-2026-0142",
@@ -41,11 +45,35 @@ function Notice({ status }) {
 
 export default function Profile() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
+  const USER = isApiMode
+    ? {
+        ...MOCK_USER,
+        name: user.name,
+        email: user.email,
+        memberId: user.memberCode ?? "-",
+        joinedAt: user.joinedAt ? fmtJoined.format(new Date(user.joinedAt)) : "-",
+        avatar: user.avatar,
+      }
+    : MOCK_USER;
 
   const [saved, setSaved] = useState({ name: USER.name, email: USER.email });
   const [name, setName] = useState(USER.name);
   const [email, setEmail] = useState(USER.email);
+
+  // Segarkan profil dari server; bila gagal, data sesi tetap dipakai.
+  useEffect(() => {
+    if (!isApiMode) return;
+    const controller = new AbortController();
+    getMe(controller.signal)
+      .then((me) => {
+        setSaved({ name: me.name, email: me.email });
+        setName(me.name);
+        setEmail(me.email);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [profileStatus, setProfileStatus] = useState(null);
 
   const [currentPw, setCurrentPw] = useState("");
@@ -53,7 +81,7 @@ export default function Profile() {
   const [repeatPw, setRepeatPw] = useState("");
   const [passwordStatus, setPasswordStatus] = useState(null);
 
-  const handleProfileSubmit = (e) => {
+  const handleProfileSubmit = async (e) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim();
@@ -67,13 +95,22 @@ export default function Profile() {
       return;
     }
 
+    if (isApiMode) {
+      try {
+        updateUser(await updateMe({ name: cleanName, email: cleanEmail }));
+      } catch (err) {
+        setProfileStatus({ type: "error", text: err.message });
+        return;
+      }
+    }
+
     setSaved({ name: cleanName, email: cleanEmail });
     setName(cleanName);
     setEmail(cleanEmail);
     setProfileStatus({ type: "ok", text: "Perubahan berhasil disimpan." });
   };
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
 
     if (!currentPw || !newPw || !repeatPw) {
@@ -91,6 +128,15 @@ export default function Profile() {
     if (newPw === currentPw) {
       setPasswordStatus({ type: "error", text: "Kata sandi baru harus berbeda dari yang lama." });
       return;
+    }
+
+    if (isApiMode) {
+      try {
+        await changePassword({ currentPassword: currentPw, newPassword: newPw });
+      } catch (err) {
+        setPasswordStatus({ type: "error", text: err.message });
+        return;
+      }
     }
 
     setCurrentPw("");
@@ -113,7 +159,13 @@ export default function Profile() {
 
       <div className={styles.layout}>
         <aside className={styles.profileCard}>
-          <img className={styles.avatar} src={USER.avatar} alt={`Foto ${saved.name}`} />
+          {USER.avatar ? (
+            <img className={styles.avatar} src={USER.avatar} alt={`Foto ${saved.name}`} />
+          ) : (
+            <span className={styles.avatar} aria-hidden="true">
+              {saved.name.slice(0, 2).toUpperCase()}
+            </span>
+          )}
           <h2 className={styles.profileName}>{saved.name}</h2>
           <span className={styles.badge}>{USER.badge}</span>
 

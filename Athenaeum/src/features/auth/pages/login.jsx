@@ -80,6 +80,7 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   // landing page bisa ada role
   if (user) return <Navigate to={ROLE_HOME[user.role]} replace />;
@@ -90,7 +91,7 @@ export default function Login() {
     setError("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!username.trim() || !password) {
@@ -98,7 +99,10 @@ export default function Login() {
       return;
     }
 
-    const result = login(username, password, role, remember);
+    setBusy(true);
+    setError("");
+    const result = await login(username, password, role, remember);
+    setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -231,8 +235,8 @@ export default function Login() {
                 {error}
               </p>
             )}
-            <button type="submit" className={styles.submitBtn}>
-              Masuk Sekarang
+            <button type="submit" className={styles.submitBtn} disabled={busy}>
+              {busy ? "Memeriksa..." : "Masuk Sekarang"}
               <ArrowIcon />
             </button>
           </form>

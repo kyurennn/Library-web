@@ -55,6 +55,24 @@ function normalize(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
+// Peran di backend <-> peran di frontend
+export const API_ROLE = { user: "MEMBER", staff: "STAFF", admin: "ADMIN" };
+const APP_ROLE = { MEMBER: "user", STAFF: "staff", ADMIN: "admin" };
+
+/** Profil dari backend -> objek pengguna aplikasi. Foto hanya ada untuk akun demo. */
+export function fromApiUser(u) {
+  return {
+    id: u.id,
+    username: u.username,
+    name: u.name,
+    email: u.email,
+    role: APP_ROLE[u.role],
+    memberCode: u.memberCode,
+    joinedAt: u.joinedAt,
+    avatar: findUser(u.username)?.avatar ?? null,
+  };
+}
+
 export function findUser(username) {
   const account = ACCOUNTS.find((a) => normalize(a.username) === normalize(username));
   return account ? toPublic(account) : null;
