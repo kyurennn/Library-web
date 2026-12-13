@@ -8,6 +8,8 @@ import { CategoriesModule } from './categories/categories.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { EventsModule } from './events/events.module';
 import { LibraryModule } from './library/library.module';
+import { LoansModule } from './loans/loans.module';
+import { MembersModule } from './members/members.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { StaffModule } from './staff/staff.module';
@@ -28,6 +30,8 @@ import { PrismaModule } from './prisma/prisma.module';
     CategoriesModule,
     EventsModule,
     LibraryModule,
+    LoansModule,
+    MembersModule,
     RoomsModule,
     ReservationsModule,
     StaffModule,
