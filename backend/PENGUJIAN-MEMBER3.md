@@ -16,10 +16,11 @@ Gunakan token anggota dari `POST /api/auth/login`.
 | `POST /api/book-reservations` dengan `{"bookId": 3}` | Reservasi saat stok habis |
 | `DELETE /api/book-reservations/:id` | Pembatalan milik sendiri, respons 204 |
 | `PATCH /api/loans/:id/extend` | Tanggal jatuh tempo baru dan jumlah perpanjangan |
-| `PATCH /api/loans/:id/pay-fine` dengan `{"method": "QRIS"}` | Waktu dan metode pelunasan |
+| `PATCH /api/loans/:id/pay-fine` dengan `{"method": "QRIS"}` | Waktu dan metode pembayaran yang diajukan |
+| `PATCH /api/loans/:id/confirm-fine` dengan token petugas | Denda lunas dengan metode yang diajukan |
 | `GET /api/loans/mine?status=RETURNED` | Riwayat buku yang sudah dikembalikan |
 
-Pelunasan mencatat metode QRIS, VA, atau LOKET yang dipilih anggota. Server mengambil nominal dari denda final setelah buku dikembalikan. Pencatatan ini tidak memproses atau memverifikasi transfer uang.
+Anggota mengajukan pembayaran dengan metode QRIS, VA, atau LOKET. Denda baru lunas setelah dikonfirmasi petugas. Server mengambil nominal dari denda final setelah buku dikembalikan. Pencatatan ini tidak memproses atau memverifikasi transfer uang.
 
 ## Uji lokal
 

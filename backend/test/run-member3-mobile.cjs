@@ -72,8 +72,8 @@ async function run() {
     assert.equal(updated.renewalCount, 1);
     assert.equal(updated.dueAt.getTime(), addDays(loan.dueAt, 7).getTime());
     const paid = await db.loan.findUniqueOrThrow({ where: { id: fine.id } });
-    assert.equal(paid.finePaymentMethod, 'QRIS');
-    assert(paid.finePaidAt);
+    assert.equal(paid.fineSubmittedMethod, 'QRIS');
+    assert(paid.fineSubmittedAt);
     assert.equal(await db.bookReservation.count({ where: { bookId: waitBook.id } }), 0);
     assert.equal(await db.bookReservation.count({ where: { bookId: activeBook.id } }), 0);
     assert.equal(await db.savedBook.count({ where: { memberId: users[0].id } }), 0);
