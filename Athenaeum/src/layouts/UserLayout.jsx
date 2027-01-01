@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import styles from "./UserLayout.module.css";
+import ui from "../features/user/components/ui.module.css";
+import { BookIcon } from "../features/user/components/icons";
 import { useAuth } from "../features/auth/AuthContext";
 
 const NAV_ITEMS = [
@@ -9,78 +11,97 @@ const NAV_ITEMS = [
   { to: "/services", label: "Services & Facilities" },
 ];
 
-const BookmarkIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-    <path d="M6 3h12v18l-6-4-6 4V3z" />
-  </svg>
+const Brand = ({ onClick }) => (
+  <Link to="/" className={styles.brand} onClick={onClick}>
+    <span className={styles.brandMark}>
+      <BookIcon size={20} />
+    </span>
+    Athenaeum Digital
+  </Link>
 );
 
 export default function UserLayout() {
   const [open, setOpen] = useState(false);
   const { user } = useAuth();
-  const USER = { name: user.name, role: "Member", badge: "Reader", avatar: user.avatar };
-  const initials = USER.name
+  const { pathname } = useLocation();
+  const close = () => setOpen(false);
+  const initials = user.name
     .split(" ")
     .map((n) => n[0])
     .slice(0, 2)
     .join("");
 
+  // Halaman baru selalu dimulai dari atas
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <div className={styles.bar}>
-          <NavLink to="/" className={styles.brand} onClick={() => setOpen(false)}>
-            Athenaeum
-            <br />
-            Digital
-          </NavLink>
+        <div className={`${ui.container} ${styles.bar}`}>
+          <Brand onClick={close} />
 
-          <nav className={`${styles.nav} ${open ? styles.navOpen : ""}`}>
+          <nav className={`${styles.nav} ${open ? styles.navOpen : ""}`} aria-label="Navigasi utama">
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `${styles.link} ${isActive ? styles.linkActive : ""}`
-                }
+                onClick={close}
+                className={({ isActive }) => `${styles.link} ${isActive ? styles.linkActive : ""}`}
               >
                 {item.label}
               </NavLink>
             ))}
           </nav>
 
-          <div className={styles.right}>
-            <NavLink to="/profile" className={styles.profile} onClick={() => setOpen(false)}>
-              {USER.avatar ? (
-                <img className={styles.avatar} src={USER.avatar} alt={USER.name} />
-              ) : (
-                <span className={styles.avatar}>{initials}</span>
-              )}
-              <div className={styles.profileText}>
-                <span className={styles.profileName}>{USER.name}</span>
-                <span className={styles.profileRole}>{USER.role}</span>
-                <span className={styles.profileRole}>{USER.badge}</span>
-              </div>
-            </NavLink>
+          <NavLink
+            to="/profile"
+            className={({ isActive }) => `${styles.profile} ${isActive ? styles.profileActive : ""}`}
+            onClick={close}
+          >
+            {user.avatar ? (
+              <img className={styles.avatar} src={user.avatar} alt="" />
+            ) : (
+              <span className={styles.avatar} aria-hidden="true">{initials}</span>
+            )}
+            <span className={styles.profileText}>
+              <strong>{user.name}</strong>
+              <span>Member Reader</span>
+            </span>
+          </NavLink>
 
-            <button
-              type="button"
-              className={styles.burger}
-              aria-label="Menu"
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-            >
-              <span />
-              <span />
-              <span />
-            </button>
-          </div>
+          <button
+            type="button"
+            className={styles.burger}
+            aria-label="Menu"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
         </div>
       </header>
 
-      <Outlet />
+      <div className={styles.content}>
+        <Outlet />
+      </div>
+
+      <footer className={styles.footer}>
+        <div className={`${ui.container} ${styles.footerRow}`}>
+          <Brand />
+          <nav className={styles.footerNav} aria-label="Navigasi bawah">
+            {NAV_ITEMS.map((item) => (
+              <Link key={item.to} to={item.to}>{item.label}</Link>
+            ))}
+            <Link to="/profile">Profil Saya</Link>
+          </nav>
+          <p>© 2026 Athenaeum Digital</p>
+        </div>
+      </footer>
     </div>
   );
 }

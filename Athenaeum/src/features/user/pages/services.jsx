@@ -1,43 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import styles from "./services.module.css";
+import ui from "../components/ui.module.css";
+import PageHero from "../components/PageHero";
+import { LocationIcon, UserIcon, UsersIcon } from "../components/icons";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { isApiMode } from "../../../api/client";
 import { createReservation, getMyReservations, getRooms } from "../../../api/library";
 import imgPribadi from "../../../assets/ruangan/ruangan-pribadi.jpg";
 import imgMeeting from "../../../assets/ruangan/ruangan-meeting.jpg";
-
-/* ---------- ICONS & DECORATIONS ---------- */
-const LocationIcon = () => (
-  <svg className={styles.metaIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 21s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 7.2c0 7.3-8 11.8-8 11.8z" />
-    <circle cx="12" cy="10" r="3" />
-  </svg>
-);
-
-const UserIcon = () => (
-  <svg className={styles.metaIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="7" r="4" />
-    <path d="M5.5 21a6.5 6.5 0 0 1 13 0" />
-  </svg>
-);
-
-const UsersIcon = () => (
-  <svg className={styles.metaIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-const ContourDeco = () => (
-  <svg className={styles.bannerDecoSvg} viewBox="0 0 240 240" fill="none">
-    <circle cx="210" cy="30" r="75" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
-    <circle cx="210" cy="30" r="120" stroke="rgba(255,255,255,0.18)" strokeWidth="1.5" />
-    <circle cx="210" cy="30" r="165" stroke="rgba(255,255,255,0.14)" strokeWidth="1.5" />
-  </svg>
-);
 
 /* ---------- STATIC DATA ---------- */
 const TIME_SLOTS = ["08.00–10.00", "10.00–12.00", "13.00–15.00", "15.00–17.00"];
@@ -46,9 +17,7 @@ const ROOMS = [
   {
     id: "pribadi",
     bannerImg: imgPribadi,
-    bannerTitle: "RUANGAN PRIBADI",
-    bannerSub: "LANTAI 2 · ZONA TENANG",
-    category: "BELAJAR MANDIRI",
+    category: "Belajar mandiri",
     title: "Ruangan Pribadi",
     location: "Lantai 2, Zona Tenang",
     capacity: "Kapasitas 1 orang",
@@ -58,9 +27,7 @@ const ROOMS = [
   {
     id: "meeting",
     bannerImg: imgMeeting,
-    bannerTitle: "RUANGAN MEETING",
-    bannerSub: "LANTAI 3 · SAYAP BARAT",
-    category: "DISKUSI KELOMPOK",
+    category: "Diskusi kelompok",
     title: "Ruangan Meeting",
     location: "Lantai 3, Sayap Barat",
     capacity: "Kapasitas 5 orang atau lebih",
@@ -70,11 +37,7 @@ const ROOMS = [
   },
 ];
 
-const STATUS_BADGE = {
-  "Menunggu persetujuan": styles.badgePending,
-  "Disetujui": styles.badgeApproved,
-  "Ditolak": styles.badgeRejected,
-};
+const STATUS_TONE = { "Menunggu persetujuan": "amber", "Disetujui": "green", "Ditolak": "red" };
 
 const MY_RESERVATIONS = [
   { id: 1, room: "Ruangan Meeting", schedule: "Senin, 26 Okt 2026 · 10.00–12.00", status: "Menunggu persetujuan" },
@@ -114,10 +77,6 @@ const loadServices = isApiMode
   : () => Promise.resolve(null);
 
 export default function Services() {
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   const [selectedSlots, setSelectedSlots] = useState({ pribadi: null, meeting: null });
 
   const { data: api, error, loading, reload } = useFetch(loadServices);
@@ -139,7 +98,7 @@ export default function Services() {
 
   if (isApiMode && (loading || error || !api)) {
     return (
-      <div className={styles.container}>
+      <div className={`${ui.container} ${ui.main}`}>
         <DataState loading={!error} error={error} onRetry={reload} label="Memuat ruangan..." />
       </div>
     );
@@ -185,202 +144,166 @@ export default function Services() {
   };
 
   return (
-    <div className={styles.container}>
-      {/* Header & Stats */}
-      <section className={styles.headerSection}>
-        <div className={styles.headerText}>
-          <h1 className={styles.title}>Services & Facilities</h1>
-          <p className={styles.subtitle}>
-            Ajukan reservasi ruangan pribadi untuk 1 orang atau ruangan meeting untuk 5 orang atau lebih.
-            Setiap pengajuan ditinjau dan disetujui admin sebelum sesi dimulai.
-          </p>
-        </div>
+    <main className={ui.main}>
+      <PageHero
+        ambient={<img src={imgMeeting} alt="" />}
+        title="Services & Facilities"
+        sub="Ajukan reservasi ruangan pribadi untuk 1 orang atau ruangan meeting untuk 5 orang atau lebih. Setiap pengajuan ditinjau dan disetujui admin sebelum sesi dimulai."
+        stats={[
+          { label: "Jenis ruangan", value: ROOMS.length },
+          { label: isApiMode ? "Sesi per hari" : "Sesi tersedia hari ini", value: isApiMode ? slots.length : 6 },
+        ]}
+      />
 
-        <div className={styles.statsCard}>
-          <div className={styles.statCol}>
-            <span className={styles.statLabel}>JENIS RUANGAN</span>
-            <span className={styles.statValue}>2 Jenis</span>
-          </div>
-          <div className={styles.statDivider} />
-          <div className={styles.statCol}>
-            <span className={styles.statLabel}>{isApiMode ? "SESI PER HARI" : "SESI TERSEDIA HARI INI"}</span>
-            <span className={styles.statValue}>{isApiMode ? slots.length : 6} Sesi</span>
-          </div>
-        </div>
-      </section>
+      <div className={ui.container}>
+        <section className={styles.rooms} aria-label="Ruangan yang tersedia">
+          {ROOMS.map((room) => {
+            const activeSlot = selectedSlots[room.id];
+            const form = formOf(room.id);
+            const notice = notices[room.id];
 
-      {/* Sub-bar */}
-      <div className={styles.filterBar}>
-        <span className={styles.filterText}>Menampilkan ruangan yang tersedia:</span>
-      </div>
-
-      {/* Room Cards Grid */}
-      <section className={styles.cardsGrid}>
-        {ROOMS.map((room) => {
-          const activeSlot = selectedSlots[room.id];
-
-          return (
-            <div key={room.id} className={styles.card}>
-              <div
-                className={styles.banner}
-                style={{
-                  backgroundImage: `url(${room.bannerImg})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }}
-              >
-                <div className={styles.bannerOverlay} />
-                <ContourDeco />
-                <div className={styles.bannerContent}>
-                  <h2 className={styles.bannerTitle}>{room.bannerTitle}</h2>
-                  <p className={styles.bannerSub}>{room.bannerSub}</p>
-                </div>
-              </div>
-
-              <div className={styles.cardBody}>
-                <span className={styles.categoryTag}>{room.category}</span>
-                <h3 className={styles.roomTitle}>{room.title}</h3>
-
-                <div className={styles.metaList}>
-                  <div className={styles.metaRow}>
-                    <LocationIcon />
-                    <span>{room.location}</span>
-                  </div>
-                  <div className={styles.metaRow}>
-                    {room.isGroup ? <UsersIcon /> : <UserIcon />}
-                    <span>{room.capacity}</span>
+            return (
+              <article key={room.id} className={styles.room}>
+                <div className={styles.photo}>
+                  <img src={room.bannerImg} alt="" />
+                  <div>
+                    <p>{room.category}</p>
+                    <h2>{room.title}</h2>
                   </div>
                 </div>
 
-                <div className={styles.chipList}>
-                  {room.facilities.map((fac) => (
-                    <span key={fac} className={styles.chip}>
-                      {fac}
-                    </span>
-                  ))}
-                </div>
+                <div className={styles.roomBody}>
+                  <ul className={styles.facts}>
+                    <li><LocationIcon size={17} /> {room.location}</li>
+                    <li>{room.isGroup ? <UsersIcon size={17} /> : <UserIcon size={17} />} {room.capacity}</li>
+                  </ul>
 
-                <div className={styles.sessionSection}>
-                  <div className={styles.sessionLabel}>PILIH SESI JADWAL:</div>
-                  <div className={styles.slotGrid}>
-                    {slots.map(({ value, label: time }) => {
-                      // Mode API: bentrok diperiksa server saat diajukan.
-                      const isBooked = !isApiMode && time === room.bookedSlot;
-                      const isSelected = activeSlot === value;
-
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          disabled={isBooked}
-                          onClick={() => handleSelectSlot(room.id, value)}
-                          className={`${styles.slotBtn} ${isSelected ? styles.slotBtnSelected : ""} ${isBooked ? styles.slotBtnBooked : ""
-                            }`}
-                          title={isBooked ? "Sesi sudah dipesan" : `Pilih sesi ${time}`}
-                        >
-                          {time}
-                        </button>
-                      );
-                    })}
+                  <div className={styles.tags}>
+                    {room.facilities.map((fac) => (
+                      <span key={fac} className={ui.tag}>{fac}</span>
+                    ))}
                   </div>
-                </div>
 
-                {isApiMode && (
-                  <div className={styles.bookingFields}>
-                    <label>
-                      Ruangan
-                      <select value={formOf(room.id).roomId} onChange={(e) => setField(room.id, "roomId", e.target.value)}>
-                        {roomsOfType(room.id).map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name} ({r.capacityMin === r.capacityMax ? r.capacityMax : `${r.capacityMin}–${r.capacityMax}`} orang)
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Tanggal
-                      <input
-                        type="date"
-                        min={daysFromToday(0)}
-                        value={formOf(room.id).date}
-                        onChange={(e) => setField(room.id, "date", e.target.value)}
-                      />
-                    </label>
-                    {room.isGroup && (
-                      <label>
-                        Jumlah peserta
-                        <input
-                          type="number"
-                          min="1"
-                          value={formOf(room.id).people}
-                          onChange={(e) => setField(room.id, "people", e.target.value)}
-                        />
-                      </label>
+                  <div className={styles.booking}>
+                    <div className={ui.field} role="group" aria-label={`Sesi jadwal ${room.title}`}>
+                      Pilih sesi jadwal
+                      <div className={styles.slots}>
+                        {slots.map(({ value, label: time }) => {
+                          // Mode API: bentrok diperiksa server saat diajukan.
+                          const isBooked = !isApiMode && time === room.bookedSlot;
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              disabled={isBooked}
+                              aria-pressed={activeSlot === value}
+                              onClick={() => handleSelectSlot(room.id, value)}
+                              title={isBooked ? "Sesi sudah dipesan" : `Pilih sesi ${time}`}
+                            >
+                              {time}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {isApiMode && (
+                      <div className={styles.fields}>
+                        <label className={ui.field}>
+                          Ruangan
+                          <select className={ui.control} value={form.roomId} onChange={(e) => setField(room.id, "roomId", e.target.value)}>
+                            {roomsOfType(room.id).map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name} ({r.capacityMin === r.capacityMax ? r.capacityMax : `${r.capacityMin}–${r.capacityMax}`} orang)
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className={ui.field}>
+                          Tanggal
+                          <input
+                            type="date"
+                            className={ui.control}
+                            min={daysFromToday(0)}
+                            value={form.date}
+                            onChange={(e) => setField(room.id, "date", e.target.value)}
+                          />
+                        </label>
+                        {room.isGroup && (
+                          <label className={ui.field}>
+                            Jumlah peserta
+                            <input
+                              type="number"
+                              className={ui.control}
+                              min="1"
+                              value={form.people}
+                              onChange={(e) => setField(room.id, "people", e.target.value)}
+                            />
+                          </label>
+                        )}
+                        <label className={`${ui.field} ${room.isGroup ? "" : styles.wide}`}>
+                          Keperluan
+                          <input
+                            type="text"
+                            className={ui.control}
+                            value={form.purpose}
+                            onChange={(e) => setField(room.id, "purpose", e.target.value)}
+                          />
+                        </label>
+                      </div>
                     )}
-                    <label>
-                      Keperluan
-                      <input
-                        type="text"
-                        value={formOf(room.id).purpose}
-                        onChange={(e) => setField(room.id, "purpose", e.target.value)}
-                      />
-                    </label>
+
+                    {notice && (
+                      <p role="status" className={`${ui.notice} ${notice.type === "error" ? ui.noticeError : ""}`}>
+                        {notice.text}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      className={`${ui.btn} ${ui.primary}`}
+                      disabled={busy === room.id}
+                      onClick={isApiMode ? () => handleSubmit(room.id) : undefined}
+                    >
+                      Ajukan Reservasi
+                    </button>
                   </div>
-                )}
-
-                {notices[room.id] && (
-                  <p
-                    role="status"
-                    className={`${styles.bookingNotice} ${notices[room.id].type === "error" ? styles.bookingError : ""}`}
-                  >
-                    {notices[room.id].text}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  className={styles.submitBtn}
-                  disabled={busy === room.id}
-                  onClick={isApiMode ? () => handleSubmit(room.id) : undefined}
-                >
-                  Ajukan Reservasi
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* Bottom Section */}
-      <section className={styles.bottomGrid}>
-        <div className={styles.infoCard}>
-          <h2 className={styles.infoCardTitle}>Reservasi Saya</h2>
-          <div className={styles.reservationList}>
-            {myReservations.length === 0 && <p className={styles.resSchedule}>Belum ada reservasi.</p>}
-            {myReservations.map((res) => (
-              <div key={res.id} className={styles.reservationItem}>
-                <div className={styles.resLeft}>
-                  <div className={styles.resRoomName}>{res.room}</div>
-                  <div className={styles.resSchedule}>{res.schedule}</div>
                 </div>
-                <span className={`${styles.badge} ${STATUS_BADGE[res.status]}`}>{res.status}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+              </article>
+            );
+          })}
+        </section>
 
-        <div className={styles.infoCard}>
-          <h2 className={styles.infoCardTitle}>Ketentuan Reservasi</h2>
-          <div className={styles.rulesList}>
-            {TERMS.map((term) => (
-              <div key={term.title} className={styles.ruleItem}>
-                <h3 className={styles.ruleHeading}>{term.title}</h3>
-                <p className={styles.ruleDesc}>{term.desc}</p>
-              </div>
-            ))}
+        <section className={`${ui.section} ${styles.bottom}`}>
+          <div className={ui.panel}>
+            <h2 className={ui.panelTitle}>Reservasi Saya</h2>
+            {myReservations.length === 0 && <p className={styles.none}>Belum ada reservasi.</p>}
+            <ul className={styles.reservations}>
+              {myReservations.map((res) => (
+                <li key={res.id}>
+                  <div>
+                    <strong>{res.room}</strong>
+                    <span>{res.schedule}</span>
+                  </div>
+                  <span className={ui.pill} data-tone={STATUS_TONE[res.status]}>{res.status}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </section>
-    </div>
+
+          <div className={ui.panel}>
+            <h2 className={ui.panelTitle}>Ketentuan Reservasi</h2>
+            <dl className={styles.terms}>
+              {TERMS.map((term) => (
+                <div key={term.title}>
+                  <dt>{term.title}</dt>
+                  <dd>{term.desc}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
