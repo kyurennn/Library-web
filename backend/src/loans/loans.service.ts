@@ -11,47 +11,42 @@ import { addDays, diffDays, todayLocal } from '../common/utils/date.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateLoanDto, LoanQueryDto, PayFineDto } from './dto/loan.dto';
 import { lockBook } from './book-lock';
-import { FINE_PER_DAY, loanInclude, toLoanView } from './loan.view';
+import { getLoanRules } from './loan-rules';
+import { loanInclude, toLoanView } from './loan.view';
 
-const MAX_ACTIVE_LOANS = 3;
-const MAX_RENEWALS = 1;
-const RENEWAL_DAYS = 7;
-const ALLOWED_DURATIONS = [7, 14, 21];
+const listFormat = new Intl.ListFormat('id', { type: 'disjunction' });
 
 @Injectable()
 export class LoansService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async listViews(where: Prisma.LoanWhereInput) {
+    const [rules, rows] = await Promise.all([
+      getLoanRules(this.prisma),
+      this.prisma.loan.findMany({ where, include: loanInclude, orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }] }),
+    ]);
+    return rows.map((row) => toLoanView(row, rules.finePerDay));
+  }
+
   async findAll(query: LoanQueryDto) {
     const where: Prisma.LoanWhereInput = {};
     if (query.status) where.status = query.status;
 
-    const rows = await this.prisma.loan.findMany({
-      where,
-      include: loanInclude,
-      orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }],
-    });
-
-    return rows.map((row) => toLoanView(row));
+    return this.listViews(where);
   }
 
   async findMine(user: AuthUser, query: LoanQueryDto) {
     const where: Prisma.LoanWhereInput = { memberId: user.id };
     if (query.status) where.status = query.status;
 
-    const rows = await this.prisma.loan.findMany({
-      where,
-      include: loanInclude,
-      orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }],
-    });
-
-    return rows.map((row) => toLoanView(row));
+    return this.listViews(where);
   }
 
   async create(dto: CreateLoanDto, user: AuthUser) {
-    const durationDays = dto.durationDays ?? 14;
-    if (!ALLOWED_DURATIONS.includes(durationDays)) {
-      throw new BadRequestException('Lama peminjaman harus 7, 14, atau 21 hari.');
+    const rules = await getLoanRules(this.prisma);
+    const durationDays = dto.durationDays ?? rules.defaultDuration;
+    if (!rules.durations.includes(durationDays)) {
+      throw new BadRequestException(`Lama peminjaman harus ${listFormat.format(rules.durations.map(String))} hari.`);
     }
 
     let targetMemberId: number;
@@ -95,12 +90,12 @@ export class LoansService {
         throw new ConflictException('Buku sedang tidak tersedia untuk dipinjam.');
       }
 
-      // 3. Cek batas maksimal 3 peminjaman aktif per member
+      // 3. Cek batas maksimal peminjaman aktif per member
       const activeMemberLoans = await tx.loan.count({
         where: { memberId: targetMemberId, status: 'ACTIVE' },
       });
-      if (activeMemberLoans >= MAX_ACTIVE_LOANS) {
-        throw new ConflictException('Member sudah mencapai batas maksimal 3 peminjaman aktif.');
+      if (activeMemberLoans >= rules.maxActiveLoans) {
+        throw new ConflictException(`Member sudah mencapai batas maksimal ${rules.maxActiveLoans} peminjaman aktif.`);
       }
 
       // 4. Member tidak boleh meminjam buku yang sama saat masih aktif dipinjam
@@ -154,7 +149,7 @@ export class LoansService {
         include: loanInclude,
       });
 
-      return toLoanView(created);
+      return toLoanView(created, rules.finePerDay);
     });
   }
 
@@ -171,7 +166,8 @@ export class LoansService {
       if (diffDays(todayLocal(), loan.dueAt) > 0) {
         throw new ConflictException('Pinjaman sudah terlambat.');
       }
-      if (loan.renewalCount >= MAX_RENEWALS) {
+      const rules = await getLoanRules(tx);
+      if (loan.renewalCount >= rules.maxRenewals) {
         throw new ConflictException('Batas perpanjangan sudah tercapai.');
       }
       const pending = await tx.bookReservation.findFirst({
@@ -183,10 +179,10 @@ export class LoansService {
       }
       const updated = await tx.loan.update({
         where: { id },
-        data: { dueAt: addDays(loan.dueAt, RENEWAL_DAYS), renewalCount: { increment: 1 } },
+        data: { dueAt: addDays(loan.dueAt, rules.renewalDays), renewalCount: { increment: 1 } },
         include: loanInclude,
       });
-      return toLoanView(updated);
+      return toLoanView(updated, rules.finePerDay);
     });
   }
 
@@ -214,7 +210,7 @@ export class LoansService {
         }
         throw new ConflictException('Tidak ada denda yang perlu dibayar.');
       }
-      return toLoanView(loan);
+      return toLoanView(loan, (await getLoanRules(tx)).finePerDay);
     });
   }
 
@@ -242,7 +238,8 @@ export class LoansService {
       const now = new Date();
       const today = todayLocal(now);
       const lateDays = Math.max(0, diffDays(today, existing.dueAt));
-      const fineAmount = lateDays * FINE_PER_DAY;
+      const { finePerDay } = await getLoanRules(tx);
+      const fineAmount = lateDays * finePerDay;
 
       // Status diubah menjadi RETURNED sehingga stok buku tersedia otomatis bertambah kembali
       const updated = await tx.loan.update({
@@ -255,7 +252,7 @@ export class LoansService {
         include: loanInclude,
       });
 
-      return toLoanView(updated, now);
+      return toLoanView(updated, finePerDay, now);
     });
   }
 }

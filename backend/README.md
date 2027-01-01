@@ -77,6 +77,7 @@ erDiagram
 | `rooms`, `time_slots` | `rooms.json`, `reservations.json` | Layanan & Fasilitas, Reservasi Ruang |
 | `reservations` | `reservations.json` | Reservasi Ruang (staf, admin), Dashboard |
 | `events` | `events.json` | Beranda (Event & News) |
+| `library_info`, `library_zones`, `loan_rules` | Diisi oleh migrasi `data_preparation`, bukan seed | Info perpustakaan, zona Live Map, serta aturan dan denda pinjaman. Ubah isinya langsung di tabel (mis. lewat Prisma Studio) |
 
 Hal yang sengaja **dihitung, bukan disimpan**: jumlah eksemplar tersedia (`totalCopies` dikurangi pinjaman `ACTIVE`), status terlambat (`dueAt` lewat dan masih `ACTIVE`), statistik dashboard, dan jumlah reservasi per anggota.
 
@@ -118,6 +119,17 @@ npx prisma migrate dev --create-only --name constraints
 ```
 
 Tempel isi `prisma/constraints.sql` ke file `migration.sql` yang baru dibuat di `prisma/migrations/`, lalu jalankan `npx prisma migrate dev`. Isinya: satu sesi ruangan hanya boleh punya satu reservasi disetujui per tanggal, serta CHECK untuk stok, durasi, denda, dan kapasitas.
+
+## Upload foto dan PDF
+
+File disimpan di Cloudinary, bukan di disk server, karena disk Render terhapus setiap deploy. Isi `CLOUDINARY_URL` di `.env` dan di environment Render.
+
+- `POST /api/uploads/image`: JPG, PNG, atau WebP, maksimal 5 MB (admin)
+- `POST /api/uploads/pdf`: PDF, maksimal 10 MB (admin)
+
+Keduanya menerima field multipart `file` dan membalas `{ "url": "https://..." }`. Untuk modul lain: `imports: [UploadsModule]`, pasang `@AcceptFile('image')`, lalu panggil `UploadsService.upload(file, 'image')`.
+
+Supaya PDF bisa dibuka, aktifkan pengiriman file PDF di pengaturan **Security** Cloudinary. Siapa pun yang punya URL bisa membuka filenya.
 
 ## Status pengujian
 

@@ -56,11 +56,12 @@ export const getLibraryStats = async (signal) => isApiMode ? apiRequest("/librar
 
 /* ---------- peminjaman, reservasi, dashboard ---------- */
 export const getLoans = source("loans.json", async (signal) => {
-  const [loans, members] = await Promise.all([
+  const [loans, members, rules] = await Promise.all([
     apiRequest("/loans?status=ACTIVE", { signal }),
     apiRequest("/members", { signal }),
+    apiRequest("/library/loan-rules", { signal }),
   ]);
-  return toLoanData(loans, members);
+  return toLoanData(loans, members, rules);
 });
 
 const apiReservationsWithRooms = (signal) =>

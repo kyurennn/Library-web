@@ -201,6 +201,7 @@ export function buildDataset() {
     return {
       id: i + 1, code: slug(r.name).replace(/\./g, "-"), name: r.name, type, capacityMin, capacityMax,
       location: t.location, facilities: t.facilities,
+      category: type === "PRIVATE" ? "Belajar mandiri" : "Diskusi kelompok",
     };
   });
 

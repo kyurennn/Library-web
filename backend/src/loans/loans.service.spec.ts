@@ -36,8 +36,11 @@ const loanRow = {
   handledBy: { id: 2, name: 'Sari', staffCode: 'STF-01' },
 };
 
-function makeService() {
+const RULES = { finePerDay: 1000, durations: [7, 14, 21], defaultDuration: 14, maxActiveLoans: 3, maxRenewals: 1, renewalDays: 7, dueSoonDays: 3 };
+
+function makeService(rules: Partial<typeof RULES> = {}) {
   const prisma = {
+    loanRules: { findUniqueOrThrow: jest.fn().mockResolvedValue({ ...RULES, ...rules }) },
     user: { findUnique: jest.fn().mockResolvedValue(memberRow) },
     book: { findUnique: jest.fn().mockResolvedValue(bookRow) },
     loan: {
@@ -162,6 +165,26 @@ describe('LoansService.create', () => {
     await expect(service.create({ bookId: 999, durationDays: 14 }, memberUser)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('LoansService mengikuti loan_rules', () => {
+  it('durasi bawaan, pilihan durasi, dan batas pinjaman', async () => {
+    const { service, prisma } = makeService({ durations: [5, 10], defaultDuration: 10, maxActiveLoans: 1 });
+    expect((await service.create({ bookId: 1 }, memberUser)).dueAt).toBe('2027-01-20');
+    await expect(service.create({ bookId: 1, durationDays: 14 }, memberUser)).rejects.toThrow('harus 5 atau 10 hari.');
+    prisma.loan.count.mockResolvedValueOnce(1);
+    await expect(service.create({ bookId: 1 }, memberUser)).rejects.toThrow('batas maksimal 1 peminjaman aktif.');
+  });
+
+  it('tarif denda dan perpanjangan', async () => {
+    jest.setSystemTime(new Date('2027-01-18T03:00:00Z')); // terlambat 3 hari
+    const { service, prisma } = makeService({ finePerDay: 500, maxRenewals: 2, renewalDays: 3 });
+    expect((await service.findAll({}))[0].fineEstimate).toBe(1500);
+    expect((await service.returnLoan(10, staffUser)).fineAmount).toBe(1500);
+
+    prisma.loan.findFirst.mockResolvedValue({ ...loanRow, renewalCount: 1, dueAt: new Date('2027-01-18T00:00:00Z') });
+    expect((await service.extend(10, memberUser)).dueAt).toBe('2027-01-21');
   });
 });
 

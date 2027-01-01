@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString } from 'class-validator';
 import { LocationVisibility } from '../../generated/prisma/client';
-import { ZONES } from '../library-zones';
 
 export class UpdateLocationDto {
   @ApiProperty({ example: -6.97144 })
@@ -16,7 +15,7 @@ export class UpdateLocationDto {
 
   @ApiPropertyOptional({ description: 'Check-in zona manual; kosong = zona terdekat' })
   @IsOptional()
-  @IsIn(ZONES.map((zone) => zone.name), { message: 'Zona tidak dikenal.' })
+  @IsString({ message: 'Zona tidak dikenal.' })
   zone?: string;
 
   @ApiPropertyOptional({ default: false })

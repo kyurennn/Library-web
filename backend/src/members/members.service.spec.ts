@@ -4,6 +4,7 @@ import { MembersService } from './members.service';
 describe('MembersService.findAll', () => {
   it('menampilkan daftar member beserta activeLoans dan sisa kuota tanpa passwordHash', async () => {
     const prisma = {
+      loanRules: { findUniqueOrThrow: jest.fn().mockResolvedValue({ maxActiveLoans: 4 }) },
       user: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -38,14 +39,14 @@ describe('MembersService.findAll', () => {
     expect(result[0]).toMatchObject({
       id: 4,
       activeLoans: 2,
-      maxActiveLoans: 3,
-      remainingQuota: 1,
+      maxActiveLoans: 4,
+      remainingQuota: 2,
     });
     expect(result[1]).toMatchObject({
       id: 5,
       activeLoans: 0,
-      maxActiveLoans: 3,
-      remainingQuota: 3,
+      maxActiveLoans: 4,
+      remainingQuota: 4,
     });
   });
 });

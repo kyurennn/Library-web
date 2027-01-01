@@ -1,4 +1,4 @@
-import { LIBRARY_INFO, LibraryController } from './library.module';
+import { LibraryController } from './library.module';
 import type { PrismaService } from '../prisma/prisma.service';
 
 describe('LibraryController', () => {
@@ -25,12 +25,17 @@ describe('LibraryController', () => {
     });
   });
 
-  it('mengembalikan informasi lokasi dan koordinat Open Library Telkom University', () => {
-    const controller = new LibraryController({} as PrismaService);
-    const info = controller.info();
+  it('membaca info dan aturan pinjam dari database tanpa kolom internal', async () => {
+    const prisma = {
+      libraryInfo: { findUniqueOrThrow: jest.fn().mockResolvedValue({ name: 'Perpustakaan' }) },
+      loanRules: { findUniqueOrThrow: jest.fn().mockResolvedValue({ finePerDay: 500 }) },
+    };
+    const controller = new LibraryController(prisma as unknown as PrismaService);
+    const query = { where: { id: 1 }, omit: { id: true, updatedAt: true } };
 
-    expect(info).toEqual(LIBRARY_INFO);
-    expect(info.name).toBe('Open Library Telkom University');
-    expect(info.radiusMeters).toBe(50);
+    await expect(controller.info()).resolves.toEqual({ name: 'Perpustakaan' });
+    await expect(controller.loanRules()).resolves.toEqual({ finePerDay: 500 });
+    expect(prisma.libraryInfo.findUniqueOrThrow).toHaveBeenCalledWith(query);
+    expect(prisma.loanRules.findUniqueOrThrow).toHaveBeenCalledWith(query);
   });
 });

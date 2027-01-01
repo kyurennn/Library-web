@@ -7,6 +7,7 @@
       { "days": 21, "label": "Panjang" }
     ],
     "defaultDuration": 14,
+    "renewalDays": 7,
     "dueSoonDays": 3
   },
   "summary": {

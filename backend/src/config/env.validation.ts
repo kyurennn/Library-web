@@ -1,3 +1,5 @@
+import { parseCloudinaryUrl } from "../uploads/cloudinary-url";
+
 /** Validasi variabel lingkungan saat start; aplikasi menolak jalan bila konfigurasi penting salah. */
 export function validateEnv(
   config: Record<string, unknown>,
@@ -19,6 +21,10 @@ export function validateEnv(
     !(Number(groqTimeout) > 0)
   )
     errors.push("GROQ_TIMEOUT_MS harus berupa angka lebih dari 0.");
+  if (config.CLOUDINARY_URL && !parseCloudinaryUrl(config.CLOUDINARY_URL))
+    errors.push(
+      "CLOUDINARY_URL harus berformat cloudinary://API_KEY:API_SECRET@CLOUD_NAME.",
+    );
   if (errors.length)
     throw new Error(`Konfigurasi .env tidak valid:\n- ${errors.join("\n- ")}`);
   return config;

@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { getLoanRules } from '../loans/loan-rules';
 import { PrismaService } from '../prisma/prisma.service';
-
-const MAX_ACTIVE_LOANS = 3;
 
 @Injectable()
 export class MembersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll() {
-    const [members, activeCounts] = await Promise.all([
+    const [members, activeCounts, { maxActiveLoans }] = await Promise.all([
       this.prisma.user.findMany({
         where: { role: 'MEMBER' },
         select: {
@@ -27,6 +26,7 @@ export class MembersService {
         where: { status: 'ACTIVE' },
         _count: { _all: true },
       }),
+      getLoanRules(this.prisma),
     ]);
 
     const countMap = new Map(activeCounts.map((row) => [row.memberId, row._count._all]));
@@ -36,8 +36,8 @@ export class MembersService {
       return {
         ...member,
         activeLoans,
-        maxActiveLoans: MAX_ACTIVE_LOANS,
-        remainingQuota: Math.max(0, MAX_ACTIVE_LOANS - activeLoans),
+        maxActiveLoans,
+        remainingQuota: Math.max(0, maxActiveLoans - activeLoans),
       };
     });
   }

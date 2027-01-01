@@ -59,7 +59,7 @@ describe('LocationsController', () => {
     await api().get('/api/locations/map?filter=friends').expect(200);
     await api().get('/api/locations/map?filter=semua').expect(400);
     await api().put('/api/locations/me').send({ latitude: 200, longitude: 0 }).expect(400);
-    await api().put('/api/locations/me').send({ ...body, zone: 'Atap' }).expect(400);
+    await api().put('/api/locations/me').send({ ...body, zone: 5 }).expect(400);
     await api().put('/api/locations/me').send({ ...body, userId: 9 }).expect(400);
   });
 });

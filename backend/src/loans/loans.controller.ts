@@ -32,7 +32,7 @@ export class LoansController {
 
   @Roles('MEMBER')
   @Patch(':id/extend')
-  @ApiOperation({ summary: 'Perpanjang pinjaman sendiri sekali selama tujuh hari' })
+  @ApiOperation({ summary: 'Perpanjang pinjaman sendiri sesuai aturan pinjam' })
   extend(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
     return this.loans.extend(id, user);
   }

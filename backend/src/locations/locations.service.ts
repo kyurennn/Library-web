@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { MapQueryDto, UpdateLocationDto } from './dto/location.dto';
 import { FriendLookup } from './friend-lookup';
-import { ACTIVE_WINDOW_MS, LIBRARY, ZONES, distanceToLibrary, nearestZone } from './library-zones';
+import { ACTIVE_WINDOW_MS, distanceMeters, nearestZone } from './library-zones';
 
 @Injectable()
 export class LocationsService {
@@ -12,29 +12,47 @@ export class LocationsService {
     private readonly friends: FriendLookup,
   ) {}
 
-  zones() {
-    const floorLabels = [...new Set(ZONES.map((zone) => zone.floorLabel))];
+  private library() {
+    return this.prisma.libraryInfo.findUniqueOrThrow({
+      where: { id: 1 },
+      select: { name: true, shortAddress: true, latitude: true, longitude: true, radiusMeters: true },
+    });
+  }
+
+  private zoneList() {
+    return this.prisma.libraryZone.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      omit: { id: true, sortOrder: true },
+    });
+  }
+
+  async zones() {
+    const [{ shortAddress, ...library }, zones] = await Promise.all([this.library(), this.zoneList()]);
+    const floorLabels = [...new Set(zones.map((zone) => zone.floorLabel))];
     return {
-      library: LIBRARY,
-      floors: floorLabels.map((label) => ({ label, zones: ZONES.filter((zone) => zone.floorLabel === label) })),
+      library: { ...library, address: shortAddress },
+      floors: floorLabels.map((label) => ({ label, zones: zones.filter((zone) => zone.floorLabel === label) })),
     };
   }
 
   /** Simpan posisi bila di dalam radius; bila di luar, hapus posisi yang tersimpan. */
   async updateMine(user: AuthUser, dto: UpdateLocationDto) {
-    const distance = distanceToLibrary(dto.latitude, dto.longitude);
-    if (distance > LIBRARY.radiusMeters) {
+    const [library, zones] = await Promise.all([this.library(), this.zoneList()]);
+    const manual = zones.find((zone) => zone.name === dto.zone);
+    if (dto.zone && !manual) throw new BadRequestException('Zona tidak dikenal.');
+
+    const distance = distanceMeters(dto, library);
+    if (distance > library.radiusMeters) {
       await this.prisma.memberLocation.deleteMany({ where: { userId: user.id } });
       return { sharing: false, insideRadius: false, distanceMeters: Math.round(distance) };
     }
 
-    const manual = ZONES.find((zone) => zone.name === dto.zone);
-    const zone = manual ?? nearestZone(dto.latitude, dto.longitude);
+    const zone = manual ?? nearestZone(dto, zones);
     // Check-in manual menampilkan pin di zona yang dipilih, bukan di titik GPS
     const data = {
       latitude: manual?.latitude ?? dto.latitude,
       longitude: manual?.longitude ?? dto.longitude,
-      zone: zone.name,
+      zone: zone?.name ?? library.name,
       isAnonymous: dto.isAnonymous ?? false,
       visibility: dto.visibility ?? ('ALL' as const),
       updatedAt: new Date(),
@@ -63,7 +81,7 @@ export class LocationsService {
 
   /** Anggota lain yang aktif <= 5 menit dan berada di dalam radius. */
   async map(user: AuthUser, query: MapQueryDto) {
-    const friendIds = await this.friends.friendIds(user.id);
+    const [library, friendIds] = await Promise.all([this.library(), this.friends.friendIds(user.id)]);
     const rows = await this.prisma.memberLocation.findMany({
       where: {
         userId: { not: user.id },
@@ -77,7 +95,7 @@ export class LocationsService {
     return rows.flatMap((row) => {
       const isFriend = friendIds.has(row.userId);
       if (!isFriend && (query.filter === 'friends' || row.visibility === 'FRIENDS')) return [];
-      if (distanceToLibrary(row.latitude, row.longitude) > LIBRARY.radiusMeters) return [];
+      if (distanceMeters(row, library) > library.radiusMeters) return [];
 
       const hidden = !isFriend && row.isAnonymous;
       return [{
