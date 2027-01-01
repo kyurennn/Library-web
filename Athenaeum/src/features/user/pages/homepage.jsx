@@ -5,7 +5,7 @@ import styles from "./homepage.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks, getEvents, getLibrary } from "../../../api/library";
-import { COVERS, NEWS_IMAGES } from "../../../assets/images";
+import { coverImage, NEWS_IMAGES } from "../../../assets/images";
 
 const ALL_CATEGORY = "Semua Koleksi";
 const nf = new Intl.NumberFormat("id-ID");
@@ -43,7 +43,7 @@ const ChevronIcon = () => (
 );
 
 function BookCover({ book }) {
-  const src = COVERS[book.cover];
+  const src = coverImage(book.cover);
   if (src) {
     return <img className={styles.coverImg} src={src} alt={`Sampul ${book.title}`} />;
   }

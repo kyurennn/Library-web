@@ -5,7 +5,7 @@ import styles from "./book-detail.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks } from "../../../api/library";
-import { COVERS } from "../../../assets/images";
+import { coverImage } from "../../../assets/images";
 
 /* ---------- GRAPHIC SVG PATTERN HELPER ---------- */
 function GraphicSvgPattern({ theme }) {
@@ -107,10 +107,10 @@ export default function BookDetail() {
           {/* KOLOM KIRI: SAMPUL BUKU */}
           <div className={styles.coverColumn}>
             <div className={styles.coverCard}>
-              {book.coverType === "image" && COVERS[book.cover] ? (
+              {book.coverType === "image" && coverImage(book.cover) ? (
                 <img
                   className={styles.coverImg}
-                  src={COVERS[book.cover]}
+                  src={coverImage(book.cover)}
                   alt={`Sampul ${book.title}`}
                 />
               ) : book.coverType === "graphic" ? (

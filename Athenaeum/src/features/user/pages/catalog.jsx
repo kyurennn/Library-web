@@ -6,7 +6,7 @@ import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks, getLibrary, recommendBooks } from "../../../api/library";
 import { isApiMode } from "../../../api/client";
-import { COVERS } from "../../../assets/images";
+import { coverImage } from "../../../assets/images";
 
 const ALL_CATEGORY = "Semua Koleksi";
 const nf = new Intl.NumberFormat("id-ID");
@@ -105,7 +105,7 @@ function GraphicSvgPattern({ theme }) {
 
 /* ---------- COVER RENDERER ---------- */
 function CatalogCover({ book }) {
-  const src = COVERS[book.cover];
+  const src = coverImage(book.cover);
   if (book.coverType === "image" && src) {
     return <img className={styles.coverImg} src={src} alt={`Sampul ${book.title}`} />;
   }

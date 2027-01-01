@@ -5,7 +5,7 @@ import { useFetch } from "../../../hooks/useFetch";
 import { createBook, deleteBook, getBooks, getCategories, getLibraryStats } from "../../../api/library";
 import CategoryPicker from "./category-picker";
 import { isApiMode } from "../../../api/client";
-import { COVERS } from "../../../assets/images";
+import { coverImage } from "../../../assets/images";
 
 // Format data dari API agar memiliki struktur seragam
 export function formatBookItem(b) {
@@ -18,7 +18,8 @@ export function formatBookItem(b) {
     category: b.category || "Fiksi & Sastra",
     categoryId: b.categoryId,
     status: b.status || "tersedia",
-    cover: b.cover && COVERS[b.cover] ? COVERS[b.cover] : null,
+    cover: coverImage(b.cover),
+    coverUrl: b.coverUrl ?? "",
   };
 }
 
@@ -79,6 +80,7 @@ export default function BookManager() {
     shelf: "",
     categoryId: null,
     status: "tersedia",
+    coverUrl: "",
   });
   const categoryRequest = useFetch(getCategories);
   const categories = categoryRequest.data ?? [];
@@ -117,6 +119,13 @@ export default function BookManager() {
       errors.shelf = "Lokasi rak wajib diisi.";
     }
 
+    const coverUrl = formValues.coverUrl.trim();
+    if (coverUrl && !/^https?:\/\/\S+$/.test(coverUrl)) {
+      errors.coverUrl = "URL sampul harus diawali http:// atau https://.";
+    } else if (coverUrl.length > 500) {
+      errors.coverUrl = "URL sampul maksimal 500 karakter.";
+    }
+
     return errors;
   };
 
@@ -153,6 +162,7 @@ export default function BookManager() {
       shelf: "Rak A-01",
       categoryId: null,
       status: "tersedia",
+      coverUrl: "",
     });
     setFormErrors({});
     setActionError("");
@@ -201,7 +211,9 @@ export default function BookManager() {
           publishYear: Number(formValues.year.trim()),
           shelf: formValues.shelf.trim(),
           categoryId: selectedCategory.id,
-          coverType: "GRAPHIC",
+          ...(formValues.coverUrl.trim()
+            ? { coverType: "IMAGE", coverUrl: formValues.coverUrl.trim() }
+            : { coverType: "GRAPHIC" }),
         });
         adminBooksCache = [formatBookItem(created), ...books];
         setBooks(adminBooksCache);
@@ -516,6 +528,30 @@ export default function BookManager() {
                     )}
                   </div>
                 </div>
+
+                {isApiMode && (
+                  <div className={styles.formGroup}>
+                    <label className={styles.formLabel} htmlFor="cover-url">URL SAMPUL (OPSIONAL)</label>
+                    <input
+                      id="cover-url"
+                      type="url"
+                      className={`${styles.formInput} ${formErrors.coverUrl ? styles.inputError : ""}`}
+                      placeholder="https://contoh.com/sampul.jpg"
+                      value={formValues.coverUrl}
+                      onChange={(e) => handleInputChange("coverUrl", e.target.value)}
+                    />
+                    {formErrors.coverUrl && (
+                      <span className={styles.formErrorText}>{formErrors.coverUrl}</span>
+                    )}
+                    {coverImage(formValues.coverUrl.trim()) && (
+                      <img
+                        src={coverImage(formValues.coverUrl.trim())}
+                        alt="Pratinjau sampul"
+                        style={{ width: 80, height: 112, objectFit: "cover", borderRadius: 8, marginTop: 8 }}
+                      />
+                    )}
+                  </div>
+                )}
 
                 <CategoryPicker
                   request={categoryRequest}
