@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 
-/**
- * Titik sambung ke data pertemanan.
- * Tabel `friendships` (bagian Member 4) belum ada, jadi hasilnya masih kosong:
- * filter "friends" tidak menampilkan siapa pun dan anggota anonim tetap anonim.
- * Setelah tabelnya ada, cukup isi fungsi ini dengan id teman yang sudah diterima.
- */
+/** Id teman yang permintaannya sudah diterima, dari kedua arah pertemanan. */
 @Injectable()
 export class FriendLookup {
-  async friendIds(_userId: number): Promise<Set<number>> {
-    return new Set<number>();
+  constructor(private readonly prisma: PrismaService) {}
+
+  async friendIds(userId: number): Promise<Set<number>> {
+    const rows = await this.prisma.friendship.findMany({
+      where: { status: 'ACCEPTED', OR: [{ requesterId: userId }, { addresseeId: userId }] },
+      select: { requesterId: true, addresseeId: true },
+    });
+    return new Set(rows.map((row) => (row.requesterId === userId ? row.addresseeId : row.requesterId)));
   }
 }

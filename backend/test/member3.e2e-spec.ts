@@ -133,7 +133,7 @@ describeDb('FR-05 dan FR-06 (PostgreSQL)', () => {
     await extend(tokens[2], loan.id).expect(409);
   });
 
-  it('melunasi denda pemilik tepat sekali dan menampilkannya di riwayat RETURNED', async () => {
+  it('denda diajukan pemilik tepat sekali, lalu lunas setelah dikonfirmasi petugas', async () => {
     const [owner, other, , staff] = tokens;
     const book = await createBook();
     const loan = await db.loan.create({ data: {
@@ -155,16 +155,25 @@ describeDb('FR-05 dan FR-06 (PostgreSQL)', () => {
     expect(results.map(r => r.status).sort()).toEqual([200, 409]);
     const paid = results.find(r => r.status === 200)!.body;
     expect(paid.fineAmount).toBe(3000);
-    expect(['QRIS', 'VA']).toContain(paid.finePaymentMethod);
-    expect(Date.parse(paid.finePaidAt)).toBeGreaterThan(0);
+    expect(['QRIS', 'VA']).toContain(paid.fineSubmittedMethod);
+    expect(Date.parse(paid.fineSubmittedAt)).toBeGreaterThan(0);
+    expect(paid).toMatchObject({ finePaidAt: null, finePaymentMethod: null });
+    await pay(owner, 'LOKET').expect(409);
+    const confirm = (token: string) => api().patch('/api/loans/' + loan.id + '/confirm-fine').set('Authorization', token);
+    await confirm(owner).expect(403);
+    const confirmations = await Promise.all([confirm(staff), confirm(staff)]);
+    expect(confirmations.map(r => r.status).sort()).toEqual([200, 409]);
+    const settled = confirmations.find(r => r.status === 200)!.body;
+    expect(settled.finePaymentMethod).toBe(paid.fineSubmittedMethod);
+    expect(Date.parse(settled.finePaidAt)).toBeGreaterThan(0);
     await pay(owner, 'LOKET').expect(409);
     const history = (await api().get('/api/loans/mine?status=RETURNED')
       .set('Authorization', owner).expect(200)).body;
     expect(history.every((r: any) => r.status === 'RETURNED' && r.memberId === users[0])).toBe(true);
-    expect(history).toContainEqual(paid);
+    expect(history).toContainEqual(settled);
     const stored = await db.loan.findUniqueOrThrow({ where: { id: loan.id } });
-    expect(stored.finePaidAt?.toISOString()).toBe(paid.finePaidAt);
-    expect(stored.finePaymentMethod).toBe(paid.finePaymentMethod);
+    expect(stored.finePaidAt?.toISOString()).toBe(settled.finePaidAt);
+    expect(stored.finePaymentMethod).toBe(settled.finePaymentMethod);
   });
 
   it.each(['QRIS', 'VA', 'LOKET'] as const)('menyimpan %s dan membacanya dari endpoint staf yang lama', async (method) => {
@@ -176,10 +185,10 @@ describeDb('FR-05 dan FR-06 (PostgreSQL)', () => {
     const path = '/api/loans/' + loan.id + '/pay-fine';
     await api().patch(path).send({ method }).expect(401);
     const result = await api().patch(path).set('Authorization', tokens[2]).send({ method }).expect(200);
-    expect(result.body).toMatchObject({ id: loan.id, fineAmount: 3000, finePaymentMethod: method });
+    expect(result.body).toMatchObject({ id: loan.id, fineAmount: 3000, fineSubmittedMethod: method, finePaidAt: null });
     const stored = await db.loan.findUniqueOrThrow({ where: { id: loan.id } });
-    expect(stored.finePaidAt?.toISOString()).toBe(result.body.finePaidAt);
-    expect(stored.finePaymentMethod).toBe(method);
+    expect(stored.fineSubmittedAt?.toISOString()).toBe(result.body.fineSubmittedAt);
+    expect(stored.fineSubmittedMethod).toBe(method);
     const list = await api().get('/api/loans?status=RETURNED').set('Authorization', tokens[3]).expect(200);
     expect(list.body).toContainEqual(result.body);
   });

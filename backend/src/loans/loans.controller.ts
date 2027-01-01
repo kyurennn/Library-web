@@ -45,9 +45,16 @@ export class LoansController {
 
   @Roles('MEMBER')
   @Patch(':id/pay-fine')
-  @ApiOperation({ summary: 'Catat pelunasan denda pinjaman sendiri yang sudah dikembalikan' })
+  @ApiOperation({ summary: 'Ajukan pembayaran denda sendiri, lalu menunggu konfirmasi petugas' })
   payFine(@Param('id', ParseIntPipe) id: number, @Body() dto: PayFineDto, @CurrentUser() user: AuthUser) {
     return this.loans.payFine(id, dto, user);
+  }
+
+  @Roles('STAFF', 'ADMIN')
+  @Patch(':id/confirm-fine')
+  @ApiOperation({ summary: 'Konfirmasi pembayaran denda yang diajukan anggota (staf & admin)' })
+  confirmFine(@Param('id', ParseIntPipe) id: number) {
+    return this.loans.confirmFine(id);
   }
 
   @Patch(':id/return')
