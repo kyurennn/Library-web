@@ -31,6 +31,8 @@ function makeService() {
 describe('FriendsService', () => {
   it('listFriends mengembalikan teman ACCEPTED dari kedua sisi relasi', async () => {
     const { prisma, service } = makeService();
+    const now = Date.now();
+    const location = (minutes: number) => ({ zone: 'Lobi', updatedAt: new Date(now - minutes * 60_000) });
     prisma.friendship.findMany.mockResolvedValue([
       {
         id: 10,
@@ -38,21 +40,30 @@ describe('FriendsService', () => {
         addresseeId: 2,
         status: 'ACCEPTED',
         requester: { id: 1, name: 'Rayka', memberCode: 'LIB-001' },
-        addressee: { id: 2, name: 'Budi', memberCode: 'LIB-002' },
+        addressee: { id: 2, name: 'Budi', memberCode: 'LIB-002', avatarUrl: 'b.png', lastSeenAt: new Date(now - 30_000), location: location(1) },
       },
       {
         id: 11,
         requesterId: 3,
         addresseeId: 1,
         status: 'ACCEPTED',
-        requester: { id: 3, name: 'Siti', memberCode: 'LIB-003' },
+        requester: { id: 3, name: 'Siti', memberCode: 'LIB-003', avatarUrl: null, lastSeenAt: new Date(now - 61_000), location: location(6) },
         addressee: { id: 1, name: 'Rayka', memberCode: 'LIB-001' },
+      },
+      {
+        id: 12,
+        requesterId: 1,
+        addresseeId: 4,
+        status: 'ACCEPTED',
+        requester: { id: 1, name: 'Rayka', memberCode: 'LIB-001' },
+        addressee: { id: 4, name: 'Andi', memberCode: 'LIB-004', avatarUrl: null, lastSeenAt: null, location: null },
       },
     ]);
 
     await expect(service.listFriends(me)).resolves.toEqual([
-      { id: 10, name: 'Budi', memberCode: 'LIB-002', status: 'accepted' },
-      { id: 11, name: 'Siti', memberCode: 'LIB-003', status: 'accepted' },
+      { id: 10, name: 'Budi', memberCode: 'LIB-002', status: 'accepted', avatarUrl: 'b.png', isOnline: true, zone: 'Lobi' },
+      { id: 11, name: 'Siti', memberCode: 'LIB-003', status: 'accepted', avatarUrl: null, isOnline: false, zone: null },
+      { id: 12, name: 'Andi', memberCode: 'LIB-004', status: 'accepted', avatarUrl: null, isOnline: false, zone: null },
     ]);
   });
 
