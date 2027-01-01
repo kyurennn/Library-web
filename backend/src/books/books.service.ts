@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { assertEbookUrl, readEbook } from './ebook';
 import { Prisma } from '../generated/prisma/client';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { parseDateOnly } from '../common/utils/date.util';
@@ -71,7 +72,20 @@ export class BooksService {
     return toBookView(book, counts.get(id) ?? 0);
   }
 
+  async ebook(id: number, user: AuthUser) {
+    if (id < 1 || id > 2147483647) throw new NotFoundException('Buku tidak ditemukan.');
+    const book = await this.prisma.book.findUnique({
+      where: { id },
+      select: { inCatalog: true, ebookUrl: true },
+    });
+    if (!book?.ebookUrl || (user.role === 'MEMBER' && !book.inCatalog)) {
+      throw new NotFoundException('E-book belum tersedia.');
+    }
+    return readEbook(book.ebookUrl);
+  }
+
   async create(dto: CreateBookDto) {
+    assertEbookUrl(dto.ebookUrl);
     await this.assertCategory(dto.categoryId);
     const { publishedAt, coverStyle, ...rest } = dto;
     const book = await this.prisma.book.create({
@@ -86,6 +100,7 @@ export class BooksService {
   }
 
   async update(id: number, dto: UpdateBookDto) {
+    assertEbookUrl(dto.ebookUrl);
     const existing = await this.prisma.book.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Buku tidak ditemukan.');
     if (dto.categoryId !== undefined) await this.assertCategory(dto.categoryId);

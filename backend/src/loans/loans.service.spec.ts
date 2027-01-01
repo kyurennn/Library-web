@@ -318,3 +318,10 @@ describe('LoansService.payFine', () => {
     expect(prisma.loan.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 10, memberId: 4 } }));
   });
 });
+
+it('mengembalikan aturan database yang dipakai saat membuat pinjaman', async () => {
+  const { service, prisma } = makeService({ durations: [5, 10], defaultDuration: 5, maxActiveLoans: 4 });
+  expect(await service.rules()).toEqual({ ...RULES, durations: [5, 10], defaultDuration: 5, maxActiveLoans: 4 });
+  await expect(service.create({ bookId: 1, durationDays: 7 }, memberUser)).rejects.toThrow(BadRequestException);
+  expect(prisma.loan.create).not.toHaveBeenCalled();
+});

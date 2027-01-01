@@ -21,6 +21,7 @@ function makeService() {
     room: { findUnique: jest.fn().mockResolvedValue(room) },
     timeSlot: { findUnique: jest.fn().mockResolvedValue(slot) },
     reservation: {
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       findMany: jest.fn().mockResolvedValue([row]),
       findUnique: jest.fn().mockResolvedValue(row),
       findFirst: jest.fn().mockResolvedValue(null),
@@ -176,5 +177,39 @@ describe('ReservationsService.review', () => {
     prisma.$transaction.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Konflik', { code, clientVersion: '7.10.1' }));
     await expect(service.approve(9, staff)).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.$transaction).toHaveBeenCalledTimes(attempts);
+  });
+});
+
+describe('ReservationsService.cancel', () => {
+  it.each(['PENDING', 'APPROVED'])('menghapus %s milik sendiri sebelum sesi', async status => {
+    const { service, prisma } = makeService();
+    prisma.reservation.findUnique.mockResolvedValue({ ...row, status });
+    jest.setSystemTime(new Date('2027-01-15T02:59:59Z'));
+    await service.cancel(9, member);
+    expect(prisma.reservation.deleteMany).toHaveBeenCalledWith({ where: { id: 9, requesterId: member.id, status } });
+  });
+
+  it('membatasi pencarian ke pemilik dan menyembunyikan reservasi anggota lain', async () => {
+    const { service, prisma } = makeService();
+    prisma.reservation.findUnique.mockResolvedValue(null);
+    await expect(service.cancel(9, member)).rejects.toThrow(NotFoundException);
+    expect(prisma.reservation.findUnique.mock.calls[0][0].where).toEqual({ id: 9, requesterId: member.id });
+    expect(prisma.reservation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['2027-01-15T03:00:00Z', '2027-01-16T01:00:00Z'])('menolak sesi yang sudah dimulai pada %s', async now => {
+    jest.setSystemTime(new Date(now));
+    const { service, prisma } = makeService();
+    await expect(service.cancel(9, member)).rejects.toThrow(BadRequestException);
+    expect(prisma.reservation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('tidak menghapus penolakan atau menimpa keputusan petugas yang berubah', async () => {
+    const { service, prisma } = makeService();
+    prisma.reservation.findUnique.mockResolvedValueOnce({ ...row, status: 'REJECTED' });
+    await expect(service.cancel(9, member)).rejects.toThrow(ConflictException);
+    expect(prisma.reservation.deleteMany).not.toHaveBeenCalled();
+    prisma.reservation.deleteMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.cancel(9, member)).rejects.toThrow(ConflictException);
   });
 });

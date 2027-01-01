@@ -20,9 +20,13 @@ const listFormat = new Intl.ListFormat('id', { type: 'disjunction' });
 export class LoansService {
   constructor(private readonly prisma: PrismaService) {}
 
+  rules() {
+    return getLoanRules(this.prisma);
+  }
+
   private async listViews(where: Prisma.LoanWhereInput) {
     const [rules, rows] = await Promise.all([
-      getLoanRules(this.prisma),
+      this.rules(),
       this.prisma.loan.findMany({ where, include: loanInclude, orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }] }),
     ]);
     return rows.map((row) => toLoanView(row, rules.finePerDay));
@@ -43,7 +47,7 @@ export class LoansService {
   }
 
   async create(dto: CreateLoanDto, user: AuthUser) {
-    const rules = await getLoanRules(this.prisma);
+    const rules = await this.rules();
     const durationDays = dto.durationDays ?? rules.defaultDuration;
     if (!rules.durations.includes(durationDays)) {
       throw new BadRequestException(`Lama peminjaman harus ${listFormat.format(rules.durations.map(String))} hari.`);

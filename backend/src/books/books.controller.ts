@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Header, StreamableFile, HttpCode, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { BooksService } from './books.service';
@@ -15,6 +15,16 @@ export class BooksController {
   @ApiOperation({ summary: 'Daftar buku (cari, filter, urutkan, halaman)' })
   findAll(@Query() query: BookQueryDto, @CurrentUser() user: AuthUser) {
     return this.books.findAll(query, user);
+  }
+
+  @Get(':id/ebook')
+  @ApiOperation({ summary: 'Baca PDF katalog tanpa meminjam buku fisik' })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @Header('Cache-Control', 'private, no-store')
+  async ebook(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    const file = await this.books.ebook(id, user);
+    return new StreamableFile(file, { type: 'application/pdf', disposition: 'inline' });
   }
 
   @Get(':id')

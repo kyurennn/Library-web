@@ -69,6 +69,8 @@ export class RoomsController {
         code: r.code,
         name: r.name,
         type: r.type,
+        category: r.category,
+        imageUrl: r.imageUrl,
         capacityMin: r.capacityMin,
         capacityMax: r.capacityMax,
         location: r.location,

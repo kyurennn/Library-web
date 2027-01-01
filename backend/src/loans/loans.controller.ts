@@ -18,6 +18,12 @@ export class LoansController {
     return this.loans.findAll(query);
   }
 
+  @Get('rules')
+  @ApiOperation({ summary: 'Aturan yang berlaku untuk peminjaman dan perpanjangan buku' })
+  rules() {
+    return this.loans.rules();
+  }
+
   @Get('mine')
   @ApiOperation({ summary: 'Menampilkan riwayat peminjaman milik pengguna yang sedang login' })
   findMine(@CurrentUser() user: AuthUser, @Query() query: LoanQueryDto) {
