@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import styles from "./reservations.module.css";
 import { useFetch } from "../../../hooks/useFetch";
+import Pagination from "../../../components/Pagination";
+import table from "../../../components/DataTable.module.css";
+import { usePagination } from "../../../hooks/usePagination";
 import DataState from "../../../components/DataState";
 import { decideReservation, getReservations } from "../../../api/library";
 import { isApiMode } from "../../../api/client";
@@ -64,6 +67,7 @@ function ReservationsContent({ data }) {
         (!q || r.name.toLowerCase().includes(q) || r.room.toLowerCase().includes(q))
     );
   }, [items, filter, query]);
+  const pagination = usePagination(visible, `${filter}|${query}`);
 
   const approvedConflict = (r) => items.find((o) => o.status === "disetujui" && sameSlot(o, r));
 
@@ -253,87 +257,87 @@ function ReservationsContent({ data }) {
           />
         </div>
 
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>NO</th>
-                <th>PEMESAN</th>
-                <th>RUANG</th>
-                <th>TANGGAL</th>
-                <th>SESI WAKTU</th>
-                <th>PESERTA</th>
-                <th>STATUS</th>
-                <th>ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.length === 0 && (
+        <div className={table.card}>
+          <div className={table.scroll}>
+            <table className={`${table.table} ${styles.table}`}>
+              <thead>
                 <tr>
-                  <td colSpan={8} className={styles.empty}>
-                    Tidak ada reservasi yang cocok dengan filter.
-                  </td>
+                  <th className={table.no}>NO</th>
+                  <th>PEMESAN</th>
+                  <th>RUANG</th>
+                  <th>TANGGAL</th>
+                  <th>SESI WAKTU</th>
+                  <th>PESERTA</th>
+                  <th>STATUS</th>
+                  <th>AKSI</th>
                 </tr>
-              )}
-              {visible.map((r, i) => (
-                <tr
-                  key={r.id}
-                  className={styles.row}
-                  tabIndex={0}
-                  onClick={() => setSelectedId(r.id)}
-                  onKeyDown={(e) => e.key === "Enter" && setSelectedId(r.id)}
-                >
-                  <td>{i + 1}</td>
-                  <td>
-                    <div className={styles.person}>
-                      <span className={styles.avatar}>{initials(r.name)}</span>
-                      <strong>{r.name}</strong>
-                    </div>
-                  </td>
-                  <td>{r.room}</td>
-                  <td>{fmtShort.format(addDays(today, r.dayOffset))}</td>
-                  <td>{r.time}</td>
-                  <td>{r.people} orang</td>
-                  <td>
-                    <span className={styles.pill} data-tone={STATUS[r.status].tone}>
-                      <i /> {STATUS[r.status].label}
-                    </span>
-                  </td>
-                  <td>
-                    {r.status === "menunggu" ? (
-                      <div className={styles.actions}>
-                        <button
-                          type="button"
-                          className={styles.approve}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            decide(r, "disetujui");
-                          }}
-                        >
-                          ✓ Setujui
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.reject}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            decide(r, "ditolak");
-                          }}
-                        >
-                          ✕ Tolak
-                        </button>
+              </thead>
+              <tbody>
+                {visible.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className={styles.empty}>
+                      Tidak ada reservasi yang cocok dengan filter.
+                    </td>
+                  </tr>
+                )}
+                {pagination.rows.map((r, i) => (
+                  <tr
+                    key={r.id}
+                    className={styles.row}
+                    tabIndex={0}
+                    onClick={() => setSelectedId(r.id)}
+                    onKeyDown={(e) => e.key === "Enter" && setSelectedId(r.id)}
+                  >
+                    <td className={table.no}>{pagination.start + i + 1}</td>
+                    <td>
+                      <div className={styles.person}>
+                        <span className={styles.avatar}>{initials(r.name)}</span>
+                        <strong>{r.name}</strong>
                       </div>
-                    ) : (
-                      <span className={styles.done}>Selesai diproses</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className={styles.tableFoot}>
-            Menampilkan <b>{visible.length}</b> dari <b>{items.length}</b> reservasi terdata.
-          </p>
+                    </td>
+                    <td>{r.room}</td>
+                    <td>{fmtShort.format(addDays(today, r.dayOffset))}</td>
+                    <td>{r.time}</td>
+                    <td>{r.people} orang</td>
+                    <td>
+                      <span className={styles.pill} data-tone={STATUS[r.status].tone}>
+                        <i /> {STATUS[r.status].label}
+                      </span>
+                    </td>
+                    <td>
+                      {r.status === "menunggu" ? (
+                        <div className={styles.actions}>
+                          <button
+                            type="button"
+                            className={styles.approve}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              decide(r, "disetujui");
+                            }}
+                          >
+                            ✓ Setujui
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.reject}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              decide(r, "ditolak");
+                            }}
+                          >
+                            ✕ Tolak
+                          </button>
+                        </div>
+                      ) : (
+                        <span className={styles.done}>Selesai diproses</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination pagination={pagination} unit="reservasi" totalAll={items.length} />
         </div>
       </section>
 

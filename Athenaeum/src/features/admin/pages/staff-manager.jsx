@@ -4,6 +4,9 @@ import { useAuth } from "../../auth/AuthContext";
 import { createStaff, deleteStaff, getStaff, setStaffActive, updateStaff } from "../../../api/library";
 import { isApiMode } from "../../../api/client";
 import AT from "../../../assets/profile/AT.png";
+import Pagination from "../../../components/Pagination";
+import table from "../../../components/DataTable.module.css";
+import { usePagination } from "../../../hooks/usePagination";
 import styles from "./staff-manager.module.css";
 
 /* ─────────────────────────────────────────
@@ -713,6 +716,7 @@ export default function StaffManager() {
     }
     return list;
   }, [staffList, activeTab, searchTerm]);
+  const pagination = usePagination(filteredStaff, `${activeTab}|${searchTerm}`);
 
   // ── CRUD HANDLERS ──
   const handleOpenAdd = () => {
@@ -975,162 +979,162 @@ export default function StaffManager() {
             </div>
 
             {/* Tabel */}
-            <div className={styles.tableResponsive}>
-              <table className={styles.staffTable}>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: "50px", textAlign: "center" }}>NO</th>
-                    <th scope="col" style={{ minWidth: "220px" }}>NAMA STAFF</th>
-                    <th scope="col" style={{ minWidth: "120px" }}>PERAN</th>
-                    <th scope="col" style={{ minWidth: "200px" }}>EMAIL RESMI</th>
-                    <th scope="col" style={{ minWidth: "160px" }}>SHIFT KERJA</th>
-                    <th scope="col" style={{ minWidth: "110px" }}>STATUS</th>
-                    <th scope="col" style={{ minWidth: "180px", textAlign: "right" }}>TINDAKAN</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredStaff.length === 0 ? (
+            <div className={table.card}>
+              <div className={table.scroll}>
+                <table className={table.table}>
+                  <thead>
                     <tr>
-                      <td colSpan={7} className={styles.emptyRow}>
-                        <div className={styles.emptyContainer}>
-                          <p className={styles.emptyMessage}>
-                            {searchTerm || activeTab !== "all"
-                              ? "Tidak ada staf yang sesuai dengan filter atau pencarian saat ini."
-                              : "Belum ada data staf terdaftar."}
-                          </p>
-                          {(searchTerm || activeTab !== "all") && (
-                            <button
-                              type="button"
-                              className={styles.resetSearchBtn}
-                              onClick={() => {
-                                setSearchTerm("");
-                                setActiveTab("all");
-                              }}
-                            >
-                              Reset Filter &amp; Pencarian
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                      <th scope="col" className={table.no}>NO</th>
+                      <th scope="col" style={{ minWidth: "220px" }}>NAMA STAFF</th>
+                      <th scope="col" style={{ minWidth: "100px" }}>PERAN</th>
+                      <th scope="col" style={{ minWidth: "170px" }}>EMAIL RESMI</th>
+                      <th scope="col" style={{ minWidth: "120px" }}>SHIFT KERJA</th>
+                      <th scope="col" style={{ minWidth: "110px" }}>STATUS</th>
+                      <th scope="col" style={{ minWidth: "180px", textAlign: "right" }}>TINDAKAN</th>
                     </tr>
-                  ) : (
-                    filteredStaff.map((staff, index) => {
-                      const isCurrentUserRow = isSelf(staff);
-                      const shiftTime = staff.shiftTime || SHIFT_TIMES[staff.shift] || "08:00 - 13:00";
-                      const hasAvatar = staff.avatar === "AT";
+                  </thead>
+                  <tbody>
+                    {filteredStaff.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className={styles.emptyRow}>
+                          <div className={styles.emptyContainer}>
+                            <p className={styles.emptyMessage}>
+                              {searchTerm || activeTab !== "all"
+                                ? "Tidak ada staf yang sesuai dengan filter atau pencarian saat ini."
+                                : "Belum ada data staf terdaftar."}
+                            </p>
+                            {(searchTerm || activeTab !== "all") && (
+                              <button
+                                type="button"
+                                className={styles.resetSearchBtn}
+                                onClick={() => {
+                                  setSearchTerm("");
+                                  setActiveTab("all");
+                                }}
+                              >
+                                Reset Filter &amp; Pencarian
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      pagination.rows.map((staff, index) => {
+                        const isCurrentUserRow = isSelf(staff);
+                        const shiftTime = staff.shiftTime || SHIFT_TIMES[staff.shift] || "08:00 - 13:00";
+                        const hasAvatar = staff.avatar === "AT";
 
-                      return (
-                        <tr key={staff.id} className={styles.tableRow}>
-                          <td className={styles.tdCenter}>{index + 1}</td>
-                          <td>
-                            <div className={styles.staffIdentity}>
-                              {hasAvatar ? (
-                                <img src={AT} alt={staff.name} className={styles.staffAvatarImg} />
-                              ) : (
-                                <div
-                                  className={styles.staffAvatarInitials}
-                                  style={{ background: getAvatarBackground(staff.name) }}
-                                  aria-hidden="true"
-                                >
-                                  {getInitials(staff.name)}
+                        return (
+                          <tr key={staff.id}>
+                            <td className={table.no}>{pagination.start + index + 1}</td>
+                            <td>
+                              <div className={styles.staffIdentity}>
+                                {hasAvatar ? (
+                                  <img src={AT} alt={staff.name} className={styles.staffAvatarImg} />
+                                ) : (
+                                  <div
+                                    className={styles.staffAvatarInitials}
+                                    style={{ background: getAvatarBackground(staff.name) }}
+                                    aria-hidden="true"
+                                  >
+                                    {getInitials(staff.name)}
+                                  </div>
+                                )}
+                                <div className={styles.staffMeta}>
+                                  <div className={styles.staffNameRow}>
+                                    <span className={styles.staffFullName}>{staff.name}</span>
+                                    {isCurrentUserRow && <span className={styles.selfBadge}>(Anda)</span>}
+                                  </div>
+                                  <span className={styles.staffIdText}>ID: {formatStaffId(staff.id)}</span>
                                 </div>
-                              )}
-                              <div className={styles.staffMeta}>
-                                <div className={styles.staffNameRow}>
-                                  <span className={styles.staffFullName}>{staff.name}</span>
-                                  {isCurrentUserRow && <span className={styles.selfBadge}>(Anda)</span>}
-                                </div>
-                                <span className={styles.staffIdText}>ID: {formatStaffId(staff.id)}</span>
                               </div>
-                            </div>
-                          </td>
-                          <td>
-                            {staff.role === "Admin" ? (
-                              <span className={`${styles.rolePill} ${styles.roleAdmin}`}>
-                                <span className={`${styles.statusDot} ${styles.dotCyan}`} />
-                                Admin
-                              </span>
-                            ) : (
-                              <span className={`${styles.rolePill} ${styles.rolePegawai}`}>
-                                <span className={`${styles.statusDot} ${styles.dotGray}`} />
-                                Pegawai
-                              </span>
-                            )}
-                          </td>
-                          <td className={styles.emailText}>{staff.email}</td>
-                          <td>
-                            <div className={styles.shiftContainer}>
-                              <span className={styles.shiftName}>{staff.shift}</span>
-                              <span className={styles.shiftHours}>({shiftTime})</span>
-                            </div>
-                          </td>
-                          <td>
-                            {staff.status === "Aktif" ? (
-                              <span className={`${styles.statusPill} ${styles.statusActive}`}>
-                                <span className={`${styles.statusDot} ${styles.dotGreen}`} />
-                                Aktif
-                              </span>
-                            ) : (
-                              <span className={`${styles.statusPill} ${styles.statusInactive}`}>
-                                <span className={`${styles.statusDot} ${styles.dotGray}`} />
-                                Nonaktif
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ textAlign: "right" }}>
-                            <div className={styles.actionsWrap}>
-                              <button
-                                type="button"
-                                className={styles.actionBtnEdit}
-                                onClick={() => handleOpenEdit(staff)}
-                                aria-label={`Edit staf ${staff.name}`}
-                              >
-                                Edit
-                              </button>
-                              {staff.status === "Aktif" ? (
-                                <button
-                                  type="button"
-                                  className={styles.actionBtnDeactivate}
-                                  onClick={() => handleToggleStatus(staff)}
-                                  aria-label={`Nonaktifkan staf ${staff.name}`}
-                                >
-                                  Nonaktifkan
-                                </button>
+                            </td>
+                            <td>
+                              {staff.role === "Admin" ? (
+                                <span className={`${styles.rolePill} ${styles.roleAdmin}`}>
+                                  <span className={`${styles.statusDot} ${styles.dotCyan}`} />
+                                  Admin
+                                </span>
                               ) : (
+                                <span className={`${styles.rolePill} ${styles.rolePegawai}`}>
+                                  <span className={`${styles.statusDot} ${styles.dotGray}`} />
+                                  Pegawai
+                                </span>
+                              )}
+                            </td>
+                            <td className={styles.emailText}>{staff.email}</td>
+                            <td>
+                              <div className={styles.shiftContainer}>
+                                <span className={styles.shiftName}>{staff.shift}</span>
+                                <span className={styles.shiftHours}>({shiftTime})</span>
+                              </div>
+                            </td>
+                            <td>
+                              {staff.status === "Aktif" ? (
+                                <span className={`${styles.statusPill} ${styles.statusActive}`}>
+                                  <span className={`${styles.statusDot} ${styles.dotGreen}`} />
+                                  Aktif
+                                </span>
+                              ) : (
+                                <span className={`${styles.statusPill} ${styles.statusInactive}`}>
+                                  <span className={`${styles.statusDot} ${styles.dotGray}`} />
+                                  Nonaktif
+                                </span>
+                              )}
+                            </td>
+                            <td style={{ textAlign: "right" }}>
+                              <div className={styles.actionsWrap}>
                                 <button
                                   type="button"
-                                  className={styles.actionBtnActivate}
-                                  onClick={() => handleToggleStatus(staff)}
-                                  aria-label={`Aktifkan staf ${staff.name}`}
+                                  className={styles.actionBtnEdit}
+                                  onClick={() => handleOpenEdit(staff)}
+                                  aria-label={`Edit staf ${staff.name}`}
                                 >
-                                  Aktifkan
+                                  Edit
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                className={styles.actionBtnDelete}
-                                onClick={() => handleOpenDelete(staff)}
-                                aria-label={`Hapus staf ${staff.name}`}
-                              >
-                                Hapus
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                                {staff.status === "Aktif" ? (
+                                  <button
+                                    type="button"
+                                    className={styles.actionBtnDeactivate}
+                                    onClick={() => handleToggleStatus(staff)}
+                                    aria-label={`Nonaktifkan staf ${staff.name}`}
+                                  >
+                                    Nonaktifkan
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={styles.actionBtnActivate}
+                                    onClick={() => handleToggleStatus(staff)}
+                                    aria-label={`Aktifkan staf ${staff.name}`}
+                                  >
+                                    Aktifkan
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className={styles.actionBtnDelete}
+                                  onClick={() => handleOpenDelete(staff)}
+                                  aria-label={`Hapus staf ${staff.name}`}
+                                >
+                                  Hapus
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination pagination={pagination} unit="staf" totalAll={totalCount} />
             </div>
 
             {/* Footer Sistem */}
             <div className={styles.tableFooter}>
               <p className={styles.footerRuleNote}>
                 * Ketentuan sistem: Minimal satu Administrator aktif wajib dipertahankan. Akun yang sedang digunakan tidak dapat dinonaktifkan/dihapus.
-              </p>
-              <p className={styles.footerCountNote}>
-                Menampilkan {filteredStaff.length} dari {totalCount} staf terdaftar
               </p>
             </div>
           </section>

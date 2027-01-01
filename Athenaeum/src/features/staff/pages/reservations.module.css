@@ -351,45 +351,12 @@
   box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
 }
 
-.tableWrap {
-  overflow-x: auto;
-  background: #0a1222;
-  border: 1px solid #16223b;
-  border-radius: 14px;
-}
-
 .table {
-  width: 100%;
   min-width: 900px;
-  border-collapse: collapse;
-  font-size: 13.5px;
-}
-
-.table th {
-  padding: 14px 16px;
-  background: #101b30;
-  color: #94a3b8;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-align: left;
-}
-
-.table td {
-  padding: 14px 16px;
-  border-top: 1px solid #16223b;
-  vertical-align: middle;
 }
 
 .row {
   cursor: pointer;
-  transition: background 0.2s;
-}
-
-.row:hover,
-.row:focus-visible {
-  background: rgba(56, 189, 248, 0.05);
-  outline: 0;
 }
 
 .person {
@@ -489,18 +456,6 @@
   padding: 32px 16px !important;
   color: #64748b;
   text-align: center;
-}
-
-.tableFoot {
-  margin: 0;
-  padding: 14px 16px;
-  border-top: 1px solid #16223b;
-  color: #64748b;
-  font-size: 12.5px;
-}
-
-.tableFoot b {
-  color: #cbd5e1;
 }
 
 @media (max-width: 800px) {

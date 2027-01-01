@@ -2,6 +2,9 @@ import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./book-manager.module.css";
 import { useFetch } from "../../../hooks/useFetch";
+import Pagination from "../../../components/Pagination";
+import table from "../../../components/DataTable.module.css";
+import { usePagination } from "../../../hooks/usePagination";
 import { createBook, deleteBook, getBooks, getCategories, getLibraryStats } from "../../../api/library";
 import CategoryPicker from "./category-picker";
 import { isApiMode } from "../../../api/client";
@@ -152,6 +155,7 @@ export default function BookManager() {
         b.year.toLowerCase().includes(q)
     );
   }, [books, searchTerm]);
+  const pagination = usePagination(filteredBooks, searchTerm);
 
   // Buka Modal Tambah Buku
   const handleOpenAdd = () => {
@@ -329,12 +333,12 @@ export default function BookManager() {
         </div>
 
         {/* Tabel Koleksi Buku */}
-        <div className={styles.tableContainer}>
-          <div className={styles.tableWrapper}>
-            <table className={styles.bookTable}>
+        <div className={table.card}>
+          <div className={table.scroll}>
+            <table className={table.table}>
               <thead>
                 <tr>
-                  <th className={styles.colNo}>No</th>
+                  <th className={table.no}>No</th>
                   <th className={styles.colCover}>Sampul</th>
                   <th>Judul</th>
                   <th>Penulis</th>
@@ -369,9 +373,9 @@ export default function BookManager() {
                     </td>
                   </tr>
                 ) : filteredBooks.length > 0 ? (
-                  filteredBooks.map((book, index) => (
+                  pagination.rows.map((book, index) => (
                     <tr key={book.id}>
-                      <td className={styles.colNo}>{index + 1}</td>
+                      <td className={table.no}>{pagination.start + index + 1}</td>
                       <td className={styles.colCover}>
                         {book.cover ? (
                           <img
@@ -393,11 +397,13 @@ export default function BookManager() {
                         )}
                       </td>
                       <td>
-                        {book.title}
+                        <strong>{book.title}</strong>
                       </td>
                       <td>{book.author}</td>
                       <td>{book.year}</td>
-                      <td>{book.shelf}</td>
+                      <td>
+                        <span className={styles.shelfTag}>{book.shelf}</span>
+                      </td>
                       <td className={styles.actionsCell}>
                         <button
                           type="button"
@@ -431,6 +437,7 @@ export default function BookManager() {
               </tbody>
             </table>
           </div>
+          {!loading && !error && <Pagination pagination={pagination} unit="buku" totalAll={books.length} />}
         </div>
       </section>
 
