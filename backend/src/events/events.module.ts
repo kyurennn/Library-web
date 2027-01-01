@@ -1,4 +1,4 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Module, NotFoundException, Param, ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -12,6 +12,14 @@ export class EventsController {
   @ApiOperation({ summary: 'Event & berita untuk beranda' })
   findAll() {
     return this.prisma.event.findMany({ orderBy: [{ isPrimary: 'desc' }, { id: 'asc' }] });
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Detail satu event atau berita perpustakaan' })
+  async findOne(@Param('id', ParseIntPipe) id: number) {
+    const event = await this.prisma.event.findUnique({ where: { id } });
+    if (!event) throw new NotFoundException('Acara tidak ditemukan.');
+    return event;
   }
 }
 

@@ -43,10 +43,27 @@ const parseCapacity = (text: string): [number, number] => {
 
 /* ---------- tipe data JSON ---------- */
 type RawBook = {
-  id: number; title: string; author: string; category: string; genre?: string; year: string;
+  id: number; title: string; author: string; isbn?: string; category: string; genre?: string; year: string;
   publishDate?: string; location: string; synopsis?: string; coverType: "image" | "graphic";
   cover?: string; from?: string; to?: string; dark?: boolean; graphicTheme?: string;
   graphicTitle?: string[]; graphicAuthor?: string; inCatalog?: boolean; featured?: boolean;
+};
+
+// ISBN-13 referensi untuk seluruh 13 koleksi awal perpustakaan
+const BOOK_ISBNS: Record<number, string> = {
+  1: "978-979-3062-79-2",
+  2: "978-979-9731-23-4",
+  3: "978-602-03-2235-3",
+  4: "978-623-10-0014-9",
+  5: "978-1-250-17994-4",
+  6: "978-623-10-0026-2",
+  7: "978-0-316-41913-0",
+  8: "978-623-10-0038-5",
+  9: "978-1-59030-225-5",
+  10: "978-979-3062-92-1",
+  11: "978-979-22-4861-6",
+  12: "978-602-03-6651-7",
+  13: "978-0-7352-1129-2",
 };
 type RawLoans = {
   rules: { finePerDay: number };
@@ -87,15 +104,16 @@ export function buildDataset() {
   const categories = categoryNames.map((name, i) => ({ id: i + 1, name }));
   const categoryId = (name: string) => categories.find((c) => c.name === name)!.id;
 
-  // Buku
+  // Buku (seluruh koleksi awal tampil di katalog dan memiliki ISBN)
   const books = rawBooks.map((b) => {
     const [shelf, ...rest] = b.location.split(",");
     return {
-      id: b.id, title: b.title, author: b.author, categoryId: categoryId(b.category),
+      id: b.id, title: b.title, author: b.author, isbn: b.isbn ?? BOOK_ISBNS[b.id] ?? null,
+      categoryId: categoryId(b.category),
       genre: b.genre ?? null, publishYear: Number(b.year), publishedAt: parseIndoDate(b.publishDate),
       shelf: shelf.trim(), locationDetail: rest.join(",").trim() || null, synopsis: b.synopsis ?? null,
       totalCopies: rawLoans.stock[String(b.id)] ?? 2,
-      status: "AVAILABLE" as const, inCatalog: b.inCatalog ?? true, featured: b.featured ?? false,
+      status: "AVAILABLE" as const, inCatalog: true, featured: b.featured ?? false,
       coverType: b.coverType === "image" ? ("IMAGE" as const) : ("GRAPHIC" as const),
       coverKey: b.coverType === "image" ? b.cover ?? null : null,
       coverStyle: {
@@ -246,6 +264,7 @@ function check(d: ReturnType<typeof buildDataset>) {
   unique("users.memberCode", d.users.map((u) => u.memberCode));
   unique("users.staffCode", d.users.map((u) => u.staffCode));
   unique("rooms.code", d.rooms.map((r) => r.code));
+  unique("books.isbn", d.books.map((b) => b.isbn));
   const ids = (xs: { id: number }[]) => new Set(xs.map((x) => x.id));
   const [uIds, bIds, rIds, sIds] = [ids(d.users), ids(d.books), ids(d.rooms), ids(d.timeSlots)];
   for (const l of d.loans) {
@@ -301,7 +320,7 @@ async function main() {
   try {
     // Hapus data lama dari tabel anak ke tabel induk
     await prisma.$transaction([
-      prisma.reservation.deleteMany(), prisma.loan.deleteMany(), prisma.book.deleteMany(),
+      prisma.bookReservation.deleteMany(), prisma.reservation.deleteMany(), prisma.loan.deleteMany(), prisma.book.deleteMany(),
       prisma.category.deleteMany(), prisma.timeSlot.deleteMany(), prisma.room.deleteMany(),
       prisma.event.deleteMany(), prisma.user.deleteMany(),
     ]);

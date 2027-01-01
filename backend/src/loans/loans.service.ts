@@ -9,10 +9,13 @@ import { Prisma } from '../generated/prisma/client';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { addDays, diffDays, todayLocal } from '../common/utils/date.util';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateLoanDto, LoanQueryDto } from './dto/loan.dto';
+import { CreateLoanDto, LoanQueryDto, PayFineDto } from './dto/loan.dto';
+import { lockBook } from './book-lock';
 import { FINE_PER_DAY, loanInclude, toLoanView } from './loan.view';
 
 const MAX_ACTIVE_LOANS = 3;
+const MAX_RENEWALS = 1;
+const RENEWAL_DAYS = 7;
 const ALLOWED_DURATIONS = [7, 14, 21];
 
 @Injectable()
@@ -65,6 +68,9 @@ export class LoansService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Kunci akun sebelum buku agar dua transaksi tidak melampaui kuota.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${targetMemberId} FOR NO KEY UPDATE`;
+      await lockBook(tx, dto.bookId);
       // 1. Pastikan member ada, ber-role MEMBER, dan aktif
       const member = await tx.user.findUnique({
         where: { id: targetMemberId },
@@ -110,8 +116,24 @@ export class LoansService {
       const activeBookLoans = await tx.loan.count({
         where: { bookId: dto.bookId, status: 'ACTIVE' },
       });
-      if (book.totalCopies - activeBookLoans <= 0) {
+      const availableCopies = book.totalCopies - activeBookLoans;
+      if (availableCopies <= 0) {
         throw new ConflictException(`Stok buku "${book.title}" sedang habis.`);
+      }
+
+      // Eksemplar yang baru kembali diprioritaskan sesuai urutan antrean.
+      const queue = await tx.bookReservation.findMany({
+        where: { bookId: dto.bookId },
+        orderBy: { id: 'asc' },
+        take: availableCopies,
+        select: { id: true, memberId: true },
+      });
+      const own = queue.find((row) => row.memberId === targetMemberId);
+      if (!own && queue.length === availableCopies) {
+        throw new ConflictException('Eksemplar yang tersedia sudah direservasi anggota lain.');
+      }
+      if (own) {
+        await tx.bookReservation.delete({ where: { id: own.id } });
       }
 
       // 6. Hitung tanggal pinjam & jatuh tempo lalu simpan
@@ -136,12 +158,75 @@ export class LoansService {
     });
   }
 
+  async extend(id: number, user: AuthUser) {
+    if (id < 1 || id > 2147483647) throw new BadRequestException('ID peminjaman tidak valid.');
+    return this.prisma.$transaction(async (tx) => {
+      const where = { id, memberId: user.id };
+      const target = await tx.loan.findFirst({ where, select: { bookId: true } });
+      if (!target) throw new NotFoundException('Peminjaman tidak ditemukan.');
+      await lockBook(tx, target.bookId);
+      const loan = await tx.loan.findFirst({ where });
+      if (!loan) throw new NotFoundException('Peminjaman tidak ditemukan.');
+      if (loan.status !== 'ACTIVE') throw new ConflictException('Buku sudah dikembalikan.');
+      if (diffDays(todayLocal(), loan.dueAt) > 0) {
+        throw new ConflictException('Pinjaman sudah terlambat.');
+      }
+      if (loan.renewalCount >= MAX_RENEWALS) {
+        throw new ConflictException('Batas perpanjangan sudah tercapai.');
+      }
+      const pending = await tx.bookReservation.findFirst({
+        where: { bookId: loan.bookId, memberId: { not: user.id } },
+        select: { id: true },
+      });
+      if (pending) {
+        throw new ConflictException('Tidak bisa diperpanjang karena ada reservasi anggota lain.');
+      }
+      const updated = await tx.loan.update({
+        where: { id },
+        data: { dueAt: addDays(loan.dueAt, RENEWAL_DAYS), renewalCount: { increment: 1 } },
+        include: loanInclude,
+      });
+      return toLoanView(updated);
+    });
+  }
+
+  async payFine(id: number, dto: PayFineDto, user: AuthUser) {
+    if (id < 1 || id > 2147483647) throw new BadRequestException('ID peminjaman tidak valid.');
+    return this.prisma.$transaction(async (tx) => {
+      const where = { id, memberId: user.id };
+      // Nominal berasal dari pengembalian. Satu UPDATE bersyarat mencegah pelunasan ganda.
+      const result = await tx.loan.updateMany({
+        where: {
+          ...where,
+          status: 'RETURNED',
+          returnedAt: { not: null },
+          fineAmount: { gt: 0 },
+          finePaidAt: null,
+        },
+        data: { finePaidAt: new Date(), finePaymentMethod: dto.method },
+      });
+      const loan = await tx.loan.findFirst({ where, include: loanInclude });
+      if (!loan) throw new NotFoundException('Peminjaman tidak ditemukan.');
+      if (result.count === 0) {
+        if (loan.finePaidAt) throw new ConflictException('Denda sudah lunas.');
+        if (loan.status !== 'RETURNED' || !loan.returnedAt) {
+          throw new ConflictException('Kembalikan buku sebelum melunasi denda.');
+        }
+        throw new ConflictException('Tidak ada denda yang perlu dibayar.');
+      }
+      return toLoanView(loan);
+    });
+  }
+
   async returnLoan(id: number, user: AuthUser) {
     if (id < 1 || id > 2147483647) {
       throw new BadRequestException('ID peminjaman tidak valid.');
     }
 
     return this.prisma.$transaction(async (tx) => {
+      const target = await tx.loan.findUnique({ where: { id }, select: { bookId: true } });
+      if (!target) throw new NotFoundException('Data peminjaman tidak ditemukan.');
+      await lockBook(tx, target.bookId);
       const existing = await tx.loan.findUnique({ where: { id } });
       if (!existing) {
         throw new NotFoundException('Data peminjaman tidak ditemukan.');
@@ -174,4 +259,3 @@ export class LoansService {
     });
   }
 }
-

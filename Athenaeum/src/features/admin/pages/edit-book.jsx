@@ -3,6 +3,8 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import styles from "./edit-book.module.css";
 import { formatBookItem, getAdminBooks, updateAdminBook } from "./book-manager";
 import { getCategories, updateBook } from "../../../api/library";
+import { useFetch } from "../../../hooks/useFetch";
+import CategoryPicker from "./category-picker";
 import { isApiMode } from "../../../api/client";
 
 function getInitials(text) {
@@ -27,23 +29,15 @@ export default function EditBook() {
     author: bookData?.author || "",
     year: bookData?.year || "",
     shelf: bookData?.shelf || "",
-    category: bookData?.category || "fiksi",
     status: bookData?.status || "tersedia",
-    categoryId: String(bookData?.categoryId ?? ""),
+    categoryId: isApiMode ? bookData?.categoryId : bookData?.category,
   }));
+  const categoryRequest = useFetch(getCategories);
+  const categories = categoryRequest.data ?? [];
+  const selectedCategory = categories.find((c) => c.id === formValues.categoryId);
   const [formErrors, setFormErrors] = useState({});
-  const [categories, setCategories] = useState([]);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!isApiMode) return;
-    const controller = new AbortController();
-    getCategories(controller.signal)
-      .then(setCategories)
-      .catch((err) => err.name !== "AbortError" && setActionError(err.message));
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     if (!bookData) {
@@ -100,6 +94,7 @@ export default function EditBook() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (busy || !selectedCategory) return;
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -115,7 +110,7 @@ export default function EditBook() {
           author: formValues.author.trim(),
           publishYear: Number(formValues.year.trim()),
           shelf: formValues.shelf.trim(),
-          categoryId: Number(formValues.categoryId),
+          categoryId: selectedCategory.id,
           status: formValues.status === "tersedia" ? "AVAILABLE" : "UNAVAILABLE",
         });
         updateAdminBook(formatBookItem(saved));
@@ -133,7 +128,7 @@ export default function EditBook() {
       author: formValues.author.trim() || bookData.author,
       year: formValues.year.trim() || bookData.year,
       shelf: formValues.shelf.trim() || bookData.shelf,
-      category: formValues.category,
+      category: selectedCategory.name,
       status: formValues.status,
     });
 
@@ -236,57 +231,12 @@ export default function EditBook() {
             </div>
 
             {/* Kategori Koleksi */}
-            {isApiMode ? (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
-                  <select
-                    className={styles.formInput}
-                    value={formValues.categoryId}
-                    onChange={(e) => handleInputChange("categoryId", e.target.value)}
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {formErrors.categoryId && <span className={styles.formErrorText}>{formErrors.categoryId}</span>}
-                </div>
-              ) : (
-            <div className={styles.formGroup}>
-              <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
-              <div className={styles.cardOptionsGrid}>
-                <div
-                  className={`${styles.selectCard} ${
-                    formValues.category === "fiksi" ? styles.selectCardActive : ""
-                  }`}
-                  onClick={() =>
-                    setFormValues((prev) => ({ ...prev, category: "fiksi" }))
-                  }
-                >
-                  <span className={styles.cardHead}>Fiksi & Sastra</span>
-                  <p className={styles.cardDesc}>
-                    Novel, roman, cerpen, dan sastra klasik
-                  </p>
-                </div>
-
-                <div
-                  className={`${styles.selectCard} ${
-                    formValues.category === "nonfiksi" ? styles.selectCardActive : ""
-                  }`}
-                  onClick={() =>
-                    setFormValues((prev) => ({ ...prev, category: "nonfiksi" }))
-                  }
-                >
-                  <span className={styles.cardHead}>Sains & Komputer</span>
-                  <p className={styles.cardDesc}>
-                    Teknologi, sains rekayasa, dan filosofi
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            )}
+            <CategoryPicker
+              request={categoryRequest}
+              selected={selectedCategory}
+              onChange={(id) => handleInputChange("categoryId", id)}
+              disabled={busy}
+            />
 
             {/* Status Ketersediaan */}
             <div className={styles.formGroup}>
@@ -338,7 +288,7 @@ export default function EditBook() {
             >
               Batal
             </button>
-            <button type="submit" className={styles.saveBtn} disabled={busy}>
+            <button type="submit" className={styles.saveBtn} disabled={busy || !selectedCategory}>
               Simpan Perubahan
             </button>
           </div>

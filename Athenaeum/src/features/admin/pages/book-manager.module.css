@@ -541,6 +541,7 @@
 }
 
 .formInput {
+  min-width: 0;
   background: #060c18;
   border: 1px solid #142036;
   border-radius: 12px;
@@ -564,64 +565,8 @@
 
 .grid2Col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-}
-
-/* Card Selection Grid (Identik dengan PERAN / SHIFT KERJA pada referensi) */
-.cardOptionsGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.selectCard {
-  background: #070d1a;
-  border: 1px solid #142036;
-  border-radius: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  transition: all 0.2s ease;
-  font-family: inherit;
-}
-
-.selectCard:hover {
-  border-color: #243759;
-  background: #0a1324;
-}
-
-.selectCardActive,
-.selectCardActive:hover {
-  border: 1.5px solid #0099e5 !important;
-  background: rgba(0, 153, 229, 0.08) !important;
-  box-shadow: 0 0 14px rgba(0, 153, 229, 0.15);
-}
-
-.cardHead {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #ffffff;
-  transition: color 0.15s;
-}
-
-.selectCardActive .cardHead {
-  color: #38bdf8;
-}
-
-.cardDesc {
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.4;
-  margin: 0;
-  transition: color 0.15s;
-}
-
-.selectCardActive .cardDesc {
-  color: #94a3b8;
 }
 
 /* Pilihan Sampul Buku dengan Thumbnail Kecil */
@@ -728,7 +673,12 @@
   box-shadow: 0 4px 14px rgba(0, 153, 229, 0.3);
 }
 
-.saveBtn:hover {
+.saveBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.saveBtn:hover:enabled {
   background: #0284c7;
   box-shadow: 0 4px 18px rgba(0, 153, 229, 0.5);
 }
@@ -838,12 +788,41 @@
     width: 100%;
   }
 
-  .grid2Col,
-  .cardOptionsGrid {
+  .grid2Col {
     grid-template-columns: 1fr;
   }
 
   .coverGridList {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-height: 820px) {
+  .modalBox {
+    padding-block: 20px;
+  }
+
+  .modalHeader {
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+  }
+
+  .modalBody {
+    gap: 14px;
+  }
+
+  .modalFooter {
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .modalBox {
+    padding: 18px;
+  }
+
+  .cancelBtn,
+  .saveBtn {
+    padding-inline: 14px;
   }
 }

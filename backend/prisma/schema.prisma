@@ -89,6 +89,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   loans                 Loan[]        @relation("LoanMember")
+  bookReservations      BookReservation[]
   handledLoans          Loan[]        @relation("LoanHandler")
   reservations          Reservation[] @relation("ReservationRequester")
   reviewedReservations  Reservation[] @relation("ReservationReviewer")
@@ -141,13 +142,34 @@ model Book {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
-  loans      Loan[]
-  savedBooks SavedBook[]
+  loans            Loan[]
+  savedBooks       SavedBook[]
+  bookReservations BookReservation[]
 
   @@index([title])
   @@index([author])
   @@index([categoryId])
   @@map("books")
+}
+
+/// Hanya antrean aktif. Entri selesai saat dibatalkan atau buku dipinjam.
+model BookReservation {
+  id        Int      @id @default(autoincrement())
+  bookId    Int
+  book      Book     @relation(fields: [bookId], references: [id])
+  memberId  Int
+  member    User     @relation(fields: [memberId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([memberId, bookId])
+  @@index([bookId, id])
+  @@map("book_reservations")
+}
+
+enum FinePaymentMethod {
+  QRIS
+  VA
+  LOKET
 }
 
 model Loan {
@@ -166,6 +188,8 @@ model Loan {
   renewalCount  Int        @default(0)
   /// Denda final (Rp) yang dihitung saat buku dikembalikan: Rp1.000 x hari terlambat
   fineAmount    Int        @default(0)
+  finePaidAt    DateTime?
+  finePaymentMethod FinePaymentMethod?
   status        LoanStatus @default(ACTIVE)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt

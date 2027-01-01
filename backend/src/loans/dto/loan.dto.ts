@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsOptional, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LoanStatus } from '../../generated/prisma/client';
+import { FinePaymentMethod, LoanStatus } from '../../generated/prisma/client';
 
 export class CreateLoanDto {
   @ApiProperty({ example: 1, description: 'ID buku yang akan dipinjam' })
@@ -39,3 +39,8 @@ export class LoanQueryDto {
   status?: LoanStatus;
 }
 
+export class PayFineDto {
+  @ApiProperty({ enum: FinePaymentMethod, example: 'QRIS' })
+  @IsEnum(FinePaymentMethod, { message: 'Metode pembayaran harus QRIS, VA, atau LOKET.' })
+  method!: FinePaymentMethod;
+}

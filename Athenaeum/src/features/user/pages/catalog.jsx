@@ -4,7 +4,7 @@ import styles from "./catalog.module.css";
 
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
-import { getBooks, getLibrary } from "../../../api/library";
+import { getBooks, getLibrary, recommendBooks } from "../../../api/library";
 import { isApiMode } from "../../../api/client";
 import { COVERS } from "../../../assets/images";
 
@@ -129,6 +129,73 @@ function CatalogCover({ book }) {
   }
 
   return null;
+}
+
+/* ---------- REKOMENDASI BUKU AI (hanya mode API) ---------- */
+function BookRecommendation({ books }) {
+  const [preference, setPreference] = useState("");
+  const [items, setItems] = useState(null); // null = belum pernah meminta
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setItems(null);
+    try {
+      setItems(await recommendBooks(preference.trim()));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={styles.aiPanel} aria-labelledby="ai-title">
+      <h2 id="ai-title" className={styles.aiTitle}>Rekomendasi Buku AI</h2>
+      <p className={styles.aiSub}>Ceritakan minat bacamu, AI akan memilih maksimal 3 buku dari katalog.</p>
+
+      <form className={styles.searchRow} onSubmit={handleSubmit}>
+        <label className={`${styles.input} ${styles.inputGrow}`}>
+          <input
+            type="text"
+            aria-label="Minat baca"
+            placeholder="Contoh: novel Indonesia tentang mimpi dan persahabatan"
+            value={preference}
+            onChange={(e) => setPreference(e.target.value)}
+            maxLength={300}
+          />
+        </label>
+        <button type="submit" className={styles.searchBtn} disabled={busy || preference.trim().length < 3}>
+          {busy ? "Mencari..." : "Minta Rekomendasi"}
+        </button>
+      </form>
+
+      {error && <p className={styles.aiError} role="alert">{error}</p>}
+      {items?.length === 0 && (
+        <p className={styles.aiSub} role="status">Belum ada buku yang cocok. Coba tulis minat yang lain.</p>
+      )}
+      {items?.length > 0 && (
+        <div className={styles.aiResults}>
+          {items.map((item) => {
+            const book = books.find((b) => b.id === item.bookId);
+            return (
+              <Link key={item.bookId} to={`/catalog/${item.bookId}`} className={styles.aiCard}>
+                {book && <div className={styles.aiCover}><CatalogCover book={book} /></div>}
+                <div>
+                  <h3 className={styles.aiBookTitle}>{item.title}</h3>
+                  <p className={styles.bookAuthor}>{item.author}</p>
+                  <p className={styles.aiReason}>{item.reason}</p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
 
 /* ---------- HALAMAN KATALOG UTAMA ---------- */
@@ -286,6 +353,8 @@ export default function Catalog() {
           </div>
         </div>
       </section>
+
+      {isApiMode && <BookRecommendation books={booksReq.data} />}
 
       {/* 3. INFO HASIL & KONTROL TAMPILAN */}
       <section className={styles.resultsBar}>

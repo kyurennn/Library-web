@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
-import { CreateLoanDto, LoanQueryDto } from './dto/loan.dto';
+import { CreateLoanDto, LoanQueryDto, PayFineDto } from './dto/loan.dto';
 import { LoansService } from './loans.service';
 
 @ApiTags('Loans')
@@ -30,6 +30,20 @@ export class LoansController {
     return this.loans.create(dto, user);
   }
 
+  @Roles('MEMBER')
+  @Patch(':id/extend')
+  @ApiOperation({ summary: 'Perpanjang pinjaman sendiri sekali selama tujuh hari' })
+  extend(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.loans.extend(id, user);
+  }
+
+  @Roles('MEMBER')
+  @Patch(':id/pay-fine')
+  @ApiOperation({ summary: 'Catat pelunasan denda pinjaman sendiri yang sudah dikembalikan' })
+  payFine(@Param('id', ParseIntPipe) id: number, @Body() dto: PayFineDto, @CurrentUser() user: AuthUser) {
+    return this.loans.payFine(id, dto, user);
+  }
+
   @Patch(':id/return')
   @ApiOperation({
     summary: 'Mengembalikan buku dan menghitung denda keterlambatan (staf/admin: semua pinjaman; anggota: hanya miliknya sendiri)',
@@ -38,4 +52,3 @@ export class LoansController {
     return this.loans.returnLoan(id, user);
   }
 }
-

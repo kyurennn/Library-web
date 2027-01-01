@@ -68,6 +68,9 @@ web_modules/
 # dotenv environment variable files
 .env
 .env.*
+# Salinan file konfigurasi hasil unduhan
+.env (*)
+env (*)
 !.env.example
 
 # parcel-bundler cache (https://parceljs.org/)

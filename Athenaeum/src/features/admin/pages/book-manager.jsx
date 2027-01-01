@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import styles from "./book-manager.module.css";
 import { useFetch } from "../../../hooks/useFetch";
 import { createBook, deleteBook, getBooks, getCategories, getLibraryStats } from "../../../api/library";
+import CategoryPicker from "./category-picker";
 import { isApiMode } from "../../../api/client";
 import { COVERS } from "../../../assets/images";
 
@@ -46,27 +47,12 @@ function getInitials(text) {
 
 const nf = new Intl.NumberFormat("id-ID");
 
-/** Kategori dan statistik koleksi dari server (mode API saja). */
-function useLibraryInfo() {
-  const [info, setInfo] = useState({ categories: [], stats: null });
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    if (!isApiMode) return;
-    const controller = new AbortController();
-    Promise.all([getCategories(controller.signal), getLibraryStats(controller.signal)])
-      .then(([categories, stats]) => setInfo({ categories, stats }))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [version]);
-  return { ...info, refresh: () => setVersion((v) => v + 1) };
-}
-
 export default function BookManager() {
   const navigate = useNavigate();
   const { data, loading: fetchLoading, error, reload } = useFetch(getBooks);
   const [books, setBooks] = useState(() => adminBooksCache || []);
   const [searchTerm, setSearchTerm] = useState("");
-  const { categories, stats, refresh: refreshStats } = useLibraryInfo();
+  const { data: stats, reload: refreshStats } = useFetch(getLibraryStats);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -91,9 +77,14 @@ export default function BookManager() {
     author: "",
     year: "",
     shelf: "",
-    category: "fiksi",
+    categoryId: null,
     status: "tersedia",
   });
+  const categoryRequest = useFetch(getCategories);
+  const categories = categoryRequest.data ?? [];
+  const selectedCategory = formValues.categoryId === null
+    ? categories.find((c) => c.name === "Fiksi & Sastra") ?? categories[0]
+    : categories.find((c) => c.id === formValues.categoryId);
   const [formErrors, setFormErrors] = useState({});
 
   // Validasi form client-side
@@ -160,12 +151,11 @@ export default function BookManager() {
       author: "",
       year: new Date().getFullYear().toString(),
       shelf: "Rak A-01",
-      category: "fiksi",
+      categoryId: null,
       status: "tersedia",
     });
     setFormErrors({});
     setActionError("");
-    if (isApiMode) setFormValues((prev) => ({ ...prev, categoryId: String(categories[0]?.id ?? "") }));
     setModal({ type: "add", book: null });
   };
 
@@ -194,6 +184,7 @@ export default function BookManager() {
   // Simpan Tambah Buku Baru
   const handleSubmitAdd = async (e) => {
     e.preventDefault();
+    if (busy || !selectedCategory) return;
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -209,7 +200,7 @@ export default function BookManager() {
           author: formValues.author.trim(),
           publishYear: Number(formValues.year.trim()),
           shelf: formValues.shelf.trim(),
-          categoryId: Number(formValues.categoryId),
+          categoryId: selectedCategory.id,
           coverType: "GRAPHIC",
         });
         adminBooksCache = [formatBookItem(created), ...books];
@@ -230,10 +221,7 @@ export default function BookManager() {
       author: formValues.author.trim(),
       year: formValues.year.trim(),
       shelf: formValues.shelf.trim(),
-      category:
-        formValues.category === "nonfiksi"
-          ? "Sains & Komputer"
-          : "Fiksi & Sastra",
+      category: selectedCategory.name,
       status: formValues.status || "tersedia",
       cover: null,
     };
@@ -529,54 +517,12 @@ export default function BookManager() {
                   </div>
                 </div>
 
-                {isApiMode ? (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
-                  <select
-                    className={styles.formInput}
-                    value={formValues.categoryId}
-                    onChange={(e) => handleInputChange("categoryId", e.target.value)}
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  {formErrors.categoryId && <span className={styles.formErrorText}>{formErrors.categoryId}</span>}
-                </div>
-              ) : (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>KATEGORI KOLEKSI</label>
-                  <div className={styles.cardOptionsGrid}>
-                    <div
-                      className={`${styles.selectCard} ${formValues.category === "fiksi" ? styles.selectCardActive : ""
-                        }`}
-                      onClick={() =>
-                        setFormValues((prev) => ({ ...prev, category: "fiksi" }))
-                      }
-                    >
-                      <span className={styles.cardHead}>Fiksi & Sastra</span>
-                      <p className={styles.cardDesc}>
-                        Novel, roman, cerpen, dan sastra klasik
-                      </p>
-                    </div>
-
-                    <div
-                      className={`${styles.selectCard} ${formValues.category === "nonfiksi" ? styles.selectCardActive : ""
-                        }`}
-                      onClick={() =>
-                        setFormValues((prev) => ({ ...prev, category: "nonfiksi" }))
-                      }
-                    >
-                      <span className={styles.cardHead}>Sains & Komputer</span>
-                      <p className={styles.cardDesc}>
-                        Teknologi, sains rekayasa, dan filosofi
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                )}
+                <CategoryPicker
+                  request={categoryRequest}
+                  selected={selectedCategory}
+                  onChange={(id) => handleInputChange("categoryId", id)}
+                  disabled={busy}
+                />
                 {actionError && (
                   <span className={styles.formErrorText} role="alert">
                     {actionError}
@@ -592,7 +538,7 @@ export default function BookManager() {
                 >
                   Batal
                 </button>
-                <button type="submit" className={styles.saveBtn} disabled={busy}>
+                <button type="submit" className={styles.saveBtn} disabled={busy || !selectedCategory}>
                   Simpan Buku
                 </button>
               </div>
@@ -697,11 +643,7 @@ export default function BookManager() {
                   </div>
                   <div className={styles.detailMeta}>
                     <strong>Kategori:</strong>{" "}
-                    {isApiMode
-                      ? modal.book.category
-                      : modal.book.category === "nonfiksi"
-                        ? "Sains & Komputer"
-                        : "Fiksi & Sastra"}
+                    {modal.book.category}
                   </div>
                   <div className={styles.detailMeta}>
                     <strong>Status:</strong>{" "}

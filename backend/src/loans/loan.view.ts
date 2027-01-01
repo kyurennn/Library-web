@@ -13,6 +13,8 @@ export const loanInclude = {
       coverType: true,
       coverKey: true,
       coverUrl: true,
+      // Satu anggota hanya bisa mengantre sekali untuk buku yang sama.
+      bookReservations: { select: { memberId: true }, take: 2 },
     },
   },
   member: {
@@ -40,12 +42,16 @@ export function toLoanView(loan: LoanWithDetails, now: Date = new Date()) {
   const lateDays = Math.max(0, diffDays(referenceDate, loan.dueAt));
   const fineEstimate = loan.status === 'RETURNED' ? loan.fineAmount : lateDays * FINE_PER_DAY;
 
+  // Jangan kirim identitas anggota lain ke peminjam.
+  const { bookReservations = [], ...book } = loan.book;
   return {
     id: loan.id,
     bookId: loan.bookId,
     memberId: loan.memberId,
     handledById: loan.handledById,
-    book: loan.book,
+    book,
+    renewalCount: loan.renewalCount,
+    hasOtherReservation: bookReservations.some((r) => r.memberId !== loan.memberId),
     member: loan.member,
     handledBy: loan.handledBy,
     borrowedAt: toDateOnly(loan.borrowedAt),
@@ -55,7 +61,8 @@ export function toLoanView(loan: LoanWithDetails, now: Date = new Date()) {
     status: loan.status,
     lateDays,
     fineAmount: loan.fineAmount,
+    finePaidAt: loan.finePaidAt?.toISOString() ?? null,
+    finePaymentMethod: loan.finePaymentMethod ?? null,
     fineEstimate,
   };
 }
-
