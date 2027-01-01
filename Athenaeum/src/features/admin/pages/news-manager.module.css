@@ -1,0 +1,97 @@
+/* News & Events: kerangka halaman, tombol, dan modal memakai book-manager.module.css */
+
+.table {
+  min-width: 860px;
+}
+
+.thumb {
+  width: 92px;
+  height: 58px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0e4f6e, #0f766e);
+  border-radius: 8px;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.titleCell {
+  max-width: 420px;
+}
+
+.titleCell p {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.primary {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 9px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  color: #38bdf8;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.date {
+  white-space: nowrap;
+}
+
+/* ---------- FORM ---------- */
+.formBox {
+  max-width: 680px;
+  color-scheme: dark; /* scrollbar dan select ikut gelap */
+}
+
+.formBox textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.preview {
+  width: 100%;
+  max-width: 280px;
+  height: 160px;
+  margin-top: 4px;
+  background: #111c30;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #0099e5;
+}
+
+.confirm {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.confirm strong {
+  color: #fff;
+}

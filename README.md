@@ -112,6 +112,7 @@ Aturan akses:
 | --- | --- | --- |
 | Book Manager | `/admin`, `/admin/books` | Daftar koleksi dengan pencarian. **Tambah Buku** lewat modal, **Edit** membuka halaman edit, **Hapus** meminta konfirmasi dulu. |
 | Edit Buku | `/admin/books/edit/:id` | Mengubah judul, penulis, tahun, rak, kategori, dan status buku; judul wajib diisi. |
+| News & Events | `/admin/news` | Mengelola acara dan berita di beranda: cari, tambah, edit, dan hapus dengan konfirmasi. Gambar memakai URL. |
 | Dashboard | `/admin/dashboard` | Ringkasan operasional perpustakaan. |
 | Reservasi Ruang | `/admin/reservations` | Memantau jadwal dan jumlah reservasi per status. Hanya untuk dilihat; persetujuan dilakukan staf. |
 | Staff Manajemen | `/admin/staff` | Mengelola akun staf: tambah, edit, nonaktifkan, hapus, dan ekspor CSV, dengan validasi nama, email, ID, peran, shift, dan status. Admin terakhir yang aktif dan akun yang sedang dipakai tidak dapat dinonaktifkan. |

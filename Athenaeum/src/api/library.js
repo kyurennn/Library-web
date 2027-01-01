@@ -100,6 +100,17 @@ export const createBook = async (body) => toBook(await apiRequest("/books", { me
 export const updateBook = async (id, body) => toBook(await apiRequest(`/books/${id}`, { method: "PATCH", body }));
 export const deleteBook = (id) => apiRequest(`/books/${id}`, { method: "DELETE" });
 
+// Event & berita. Mode mock: hasilnya hanya disusun di memori halaman.
+export const createEvent = async (body) =>
+  toEvent(isApiMode ? await apiRequest("/events", { method: "POST", body }) : { id: Date.now(), ...body });
+export const updateEvent = async (event, body) =>
+  toEvent(
+    isApiMode
+      ? await apiRequest(`/events/${event.id}`, { method: "PATCH", body })
+      : { id: event.id, imageKey: event.imageKey ?? event.image, ...body },
+  );
+export const deleteEvent = async (id) => (isApiMode ? apiRequest(`/events/${id}`, { method: "DELETE" }) : null);
+
 export const createLoan = async (body) => toLoan(await apiRequest("/loans", { method: "POST", body }));
 export const returnLoan = (id) => apiRequest(`/loans/${id}/return`, { method: "PATCH" });
 
