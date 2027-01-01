@@ -5,6 +5,7 @@ import { DashboardService } from './dashboard.service';
 describe('DashboardService', () => {
   let service: DashboardService;
   const prisma = {
+    loanRules: { findUniqueOrThrow: jest.fn() },
     loan: {
       count: jest.fn(),
       findMany: jest.fn(),
@@ -25,6 +26,7 @@ describe('DashboardService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    prisma.loanRules.findUniqueOrThrow.mockResolvedValue({ finePerDay: 500 });
     const moduleRef = await Test.createTestingModule({
       providers: [DashboardService, { provide: PrismaService, useValue: prisma }],
     }).compile();
@@ -114,7 +116,7 @@ describe('DashboardService', () => {
       title: 'Cantik Itu Luka',
       dueOffset: -3,
       lateDays: 3,
-      fineEstimate: 3000,
+      fineEstimate: 1500,
     });
     expect(summary.topBooks[0]).toMatchObject({
       bookId: 4,

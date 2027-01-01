@@ -6,16 +6,14 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const fmtDate = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
-export const LOAN_RULES = {
-  finePerDay: 1000,
-  durations: [
-    { days: 7, label: "Singkat" },
-    { days: 14, label: "Standar" },
-    { days: 21, label: "Panjang" },
-  ],
-  defaultDuration: 14,
-  dueSoonDays: 3,
-};
+const durationLabel = (days, standard) => (days < standard ? "Singkat" : days > standard ? "Panjang" : "Standar");
+
+const toLoanRules = (r) => ({
+  ...r,
+  durations: [...r.durations]
+    .sort((a, b) => a - b)
+    .map((days) => ({ days, label: durationLabel(days, r.defaultDuration) })),
+});
 
 /** "YYYY-MM-DD" -> Date tengah malam lokal */
 export function localDate(text) {
@@ -91,10 +89,10 @@ export const toLoan = (l) => ({
   durationDays: l.durationDays,
 });
 
-export function toLoanData(loans, members) {
+export function toLoanData(loans, members, rules) {
   const late = loans.filter((l) => l.lateDays > 0);
   return {
-    rules: LOAN_RULES,
+    rules: toLoanRules(rules),
     summary: {
       activeLoans: loans.length,
       overdue: late.length,

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, diffDays, toDateOnly, todayLocal } from '../common/utils/date.util';
+import { getLoanRules } from '../loans/loan-rules';
 import { PrismaService } from '../prisma/prisma.service';
 
-const FINE_PER_DAY = 1000;
 const CACHE_TTL_MS = 30_000; // Optimasi W12: cache statistik 30 detik agar DB tidak menghitung ulang terus
 
 export interface DashboardSummary {
@@ -80,6 +80,7 @@ export class DashboardService {
       pendingRows,
       dueRows,
       topGrouped,
+      { finePerDay },
     ] = await Promise.all([
       this.prisma.loan.count({ where: { status: 'ACTIVE' } }),
       this.prisma.loan.count({ where: { status: 'ACTIVE', dueAt: { lt: today } } }),
@@ -129,6 +130,7 @@ export class DashboardService {
         orderBy: { _count: { bookId: 'desc' } },
         take: 5,
       }),
+      getLoanRules(this.prisma),
     ]);
 
     // 7 hari terakhir (today-6 s/d today) dihitung dari satu query (tanpa loop query ke DB)
@@ -211,7 +213,7 @@ export class DashboardService {
           dueAt: toDateOnly(l.dueAt),
           dueOffset,
           lateDays,
-          fineEstimate: lateDays * FINE_PER_DAY,
+          fineEstimate: lateDays * finePerDay,
         };
       }),
       topBooks,

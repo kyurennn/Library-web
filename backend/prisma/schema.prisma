@@ -85,6 +85,8 @@ model User {
   /// ID pegawai, mis. ADM-01 / STF-02 (hanya STAFF/ADMIN)
   staffCode    String?  @unique
   shift        Shift?
+  /// Terakhir kali memakai aplikasi
+  lastSeenAt   DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -139,6 +141,8 @@ model Book {
   coverUrl       String?
   /// Gaya sampul GRAPHIC / gradien: { from, to, dark, graphicTheme, graphicTitle, graphicAuthor }
   coverStyle     Json?
+  /// URL PDF e-book
+  ebookUrl       String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -190,6 +194,9 @@ model Loan {
   fineAmount    Int        @default(0)
   finePaidAt    DateTime?
   finePaymentMethod FinePaymentMethod?
+  /// Pembayaran yang diajukan anggota dan menunggu konfirmasi petugas
+  fineSubmittedAt     DateTime?
+  fineSubmittedMethod FinePaymentMethod?
   status        LoanStatus @default(ACTIVE)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
@@ -210,6 +217,9 @@ model Room {
   capacityMax Int
   location    String?
   facilities  String[]
+  /// Label kegunaan, mis. "Belajar mandiri"
+  category    String?
+  imageUrl    String?
   isActive    Boolean       @default(true)
 
   reservations Reservation[]
@@ -322,10 +332,68 @@ model Notification {
   title     String
   message   String
   isRead    Boolean          @default(false)
+  /// Penanda agar notifikasi otomatis tidak terkirim dua kali, mis. "loan-due:12"
+  key       String?
   createdAt DateTime         @default(now())
 
+  @@unique([userId, key])
   @@index([userId, createdAt])
   @@map("notifications")
+}
+
+/// Profil perpustakaan. Selalu satu baris (id = 1), dijaga CHECK di migrasi.
+model LibraryInfo {
+  id           Int      @id @default(1)
+  name         String
+  subtitle     String
+  code         String
+  category     String
+  address      String
+  shortAddress String
+  openingHours String
+  phone        String
+  email        String
+  facilities   String[]
+  about        String
+  latitude     Float
+  longitude    Float
+  /// Radius berbagi lokasi dari titik perpustakaan
+  radiusMeters Int
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@map("library_info")
+}
+
+/// Zona di Live Map
+model LibraryZone {
+  id         Int    @id @default(autoincrement())
+  name       String @unique
+  latitude   Float
+  longitude  Float
+  floorLabel String
+  ambience   String
+  capacity   Int
+  sortOrder  Int    @default(0)
+
+  @@map("library_zones")
+}
+
+/// Aturan peminjaman. Selalu satu baris (id = 1), dijaga CHECK di migrasi.
+model LoanRules {
+  id              Int      @id @default(1)
+  /// Denda (Rp) per hari terlambat
+  finePerDay      Int
+  /// Pilihan lama pinjam (hari)
+  durations       Int[]
+  defaultDuration Int
+  maxActiveLoans  Int
+  maxRenewals     Int
+  renewalDays     Int
+  /// Dianggap "jatuh tempo dekat" bila sisa harinya segini atau kurang
+  dueSoonDays     Int
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@map("loan_rules")
 }
 
 /// Buku yang disimpan anggota ke daftar "Tersimpan"

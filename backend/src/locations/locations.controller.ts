@@ -24,7 +24,7 @@ export class LocationsController {
 
   @Throttle(LIVE_LIMIT)
   @Put('me')
-  @ApiOperation({ summary: 'Memperbarui posisi sendiri (geofence 50 m)' })
+  @ApiOperation({ summary: 'Memperbarui posisi sendiri (hanya di dalam radius perpustakaan)' })
   updateMine(@CurrentUser() user: AuthUser, @Body() dto: UpdateLocationDto) {
     return this.locations.updateMine(user, dto);
   }

@@ -261,8 +261,8 @@ function LoansContent({ books, loanData }) {
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>Daftar Sirkulasi Pinjaman Aktif</h2>
         <p className={styles.panelSub}>
-          Denda keterlambatan {fmtRupiah(rules.finePerDay)} per hari per buku dihitung otomatis. Fasilitas perpanjangan 7
-          hari.
+          Denda keterlambatan {fmtRupiah(rules.finePerDay)} per hari per buku dihitung otomatis. Fasilitas perpanjangan{" "}
+          {rules.renewalDays} hari.
         </p>
 
         <div className={styles.chips} role="tablist" aria-label="Filter status pinjaman">

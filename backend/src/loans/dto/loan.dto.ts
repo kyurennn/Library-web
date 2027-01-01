@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FinePaymentMethod, LoanStatus } from '../../generated/prisma/client';
 
@@ -22,13 +22,11 @@ export class CreateLoanDto {
 
   @ApiPropertyOptional({
     example: 14,
-    enum: [7, 14, 21],
-    default: 14,
-    description: 'Lama peminjaman dalam hari (7, 14, atau 21 hari)',
+    description: 'Lama peminjaman dalam hari. Pilihan dan nilai bawaannya ada di GET /library/loan-rules',
   })
   @IsOptional()
   @Type(() => Number)
-  @IsIn([7, 14, 21], { message: 'Lama peminjaman harus 7, 14, atau 21 hari.' })
+  @IsInt({ message: 'Lama peminjaman harus berupa angka.' })
   durationDays?: number;
 }
 

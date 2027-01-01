@@ -18,6 +18,7 @@ import { RoomsModule } from './rooms/rooms.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { SavedBooksModule } from './saved-books/saved-books.module';
 import { StaffModule } from './staff/staff.module';
+import { UploadsModule } from './uploads/uploads.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { validateEnv } from './config/env.validation';
@@ -48,6 +49,7 @@ import { AiModule } from './ai/ai.module';
     SavedBooksModule,
     StaffModule,
     DashboardModule,
+    UploadsModule,
   ],
   controllers: [HealthController],
   providers: [

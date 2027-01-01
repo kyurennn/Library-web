@@ -1,8 +1,13 @@
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { FriendLookup } from './friend-lookup';
-import { LIBRARY, ZONES, distanceToLibrary } from './library-zones';
 import { LocationsService } from './locations.service';
+
+const LIBRARY = { name: 'Perpustakaan', shortAddress: 'Jl. Uji', latitude: -6.97144, longitude: 107.63201, radiusMeters: 50 };
+const zone = (name: string, floorLabel: string, latitude: number) => ({
+  name, floorLabel, latitude, longitude: 107.63201, ambience: 'Hening', capacity: 4,
+});
+const ZONES = [zone('Sirkulasi', 'Lantai 1', -6.97156), zone('Lobi', 'Lantai 1', -6.97168), zone('Belajar', 'Lantai 2', -6.9712)];
 
 const me: AuthUser = { id: 1, username: 'm', name: 'M', email: 'm@t.id', role: 'MEMBER' };
 const center = { latitude: LIBRARY.latitude, longitude: LIBRARY.longitude };
@@ -16,6 +21,8 @@ const row = (userId: number, extra: object = {}) => ({
 
 function makeService(rows: object[] = [], friendIds: number[] = []) {
   const prisma = {
+    libraryInfo: { findUniqueOrThrow: jest.fn().mockResolvedValue(LIBRARY) },
+    libraryZone: { findMany: jest.fn().mockResolvedValue(ZONES) },
     memberLocation: {
       upsert: jest.fn(),
       deleteMany: jest.fn(),
@@ -28,8 +35,23 @@ function makeService(rows: object[] = [], friendIds: number[] = []) {
 }
 
 describe('geofence 50 meter', () => {
-  it('semua zona berada di dalam radius', () => {
-    for (const zone of ZONES) expect(distanceToLibrary(zone.latitude, zone.longitude)).toBeLessThanOrEqual(50);
+  it('mengikuti radius dari database', async () => {
+    const { service, prisma } = makeService();
+    prisma.libraryInfo.findUniqueOrThrow.mockResolvedValue({ ...LIBRARY, radiusMeters: 100 });
+    await expect(service.updateMine(me, north(80))).resolves.toMatchObject({ sharing: true });
+  });
+
+  it('memakai zona terdekat, atau nama perpustakaan bila belum ada zona', async () => {
+    const { service, prisma } = makeService();
+    await expect(service.updateMine(me, north(25))).resolves.toMatchObject({ zone: 'Belajar' });
+    prisma.libraryZone.findMany.mockResolvedValue([]);
+    await expect(service.updateMine(me, center)).resolves.toMatchObject({ zone: 'Perpustakaan' });
+  });
+
+  it('menolak zona yang tidak ada di database', async () => {
+    const { service, prisma } = makeService();
+    await expect(service.updateMine(me, { ...center, zone: 'Atap' })).rejects.toThrow('Zona tidak dikenal.');
+    expect(prisma.memberLocation.upsert).not.toHaveBeenCalled();
   });
 
   it('menyimpan posisi pada jarak 49 m', async () => {
@@ -56,6 +78,19 @@ describe('geofence 50 meter', () => {
     const { service } = makeService();
     await expect(service.updateMine(me, { ...center, zone: ZONES[2].name })).resolves.toMatchObject({
       zone: ZONES[2].name, latitude: ZONES[2].latitude, longitude: ZONES[2].longitude,
+    });
+  });
+});
+
+describe('daftar zona', () => {
+  it('mengelompokkan zona per lantai dengan bentuk respons yang sama', async () => {
+    const { shortAddress, ...library } = LIBRARY;
+    await expect(makeService().service.zones()).resolves.toEqual({
+      library: { ...library, address: shortAddress },
+      floors: [
+        { label: 'Lantai 1', zones: [ZONES[0], ZONES[1]] },
+        { label: 'Lantai 2', zones: [ZONES[2]] },
+      ],
     });
   });
 });
