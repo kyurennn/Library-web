@@ -73,7 +73,10 @@ export const toEvent = (e) => ({
   title: e.title,
   desc: e.description,
   footerText: e.footerText,
-  image: e.imageKey,
+  // URL dari admin didahulukan daripada gambar bawaan
+  image: e.imageUrl || e.imageKey,
+  imageKey: e.imageKey,
+  imageUrl: e.imageUrl,
   action: { type: e.actionType, label: e.actionLabel, primary: e.isPrimary },
 });
 

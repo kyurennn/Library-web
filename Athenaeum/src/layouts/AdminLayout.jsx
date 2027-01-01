@@ -44,6 +44,13 @@ const RoomIcon = () => (
   </Icon>
 );
 
+const NewsIcon = () => (
+  <Icon>
+    <path d="M4 4h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z" />
+    <path d="M17 9h4v9a2 2 0 0 1-4 0M8 8h5M8 12h5M8 16h5" />
+  </Icon>
+);
+
 const StaffIcon = () => (
   <Icon>
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -63,6 +70,7 @@ const NAV_ITEMS = [
   { to: "/admin/dashboard", label: "Dashboard", icon: DashboardIcon },
   { to: "/admin", label: "Book Manager", icon: BookManagerIcon, isBookManager: true },
   { to: "/admin/reservations", label: "Reservasi Ruang", icon: RoomIcon },
+  { to: "/admin/news", label: "News & Events", icon: NewsIcon },
   { to: "/admin/staff", label: "Staff Manajemen", icon: StaffIcon },
 ];
 

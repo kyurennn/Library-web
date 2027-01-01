@@ -16,7 +16,10 @@ import news4 from "./news/news4.png";
 export const COVERS = { LP, BM, DTL, CL, AH, N5M, surrounded, MRI, ARW };
 
 /** Kunci gambar bawaan ("LP") atau URL http(s) -> alamat gambar; null bila tidak ada */
-export const coverImage = (cover) =>
-  COVERS[cover] ?? (/^https?:\/\/\S+$/.test(cover ?? "") ? cover : null);
+const resolveImage = (bundled, value) => bundled[value] ?? (/^https?:\/\/\S+$/.test(value ?? "") ? value : null);
 
-export const NEWS_IMAGES = { news1, news2, news3, news4 };
+export const coverImage = (cover) => resolveImage(COVERS, cover);
+
+const NEWS_IMAGES = { news1, news2, news3, news4 };
+
+export const newsImage = (image) => resolveImage(NEWS_IMAGES, image);

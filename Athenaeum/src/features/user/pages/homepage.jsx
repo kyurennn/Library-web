@@ -11,7 +11,7 @@ import { ChevronRightIcon } from "../components/icons";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks, getEvents, getLibrary } from "../../../api/library";
-import { NEWS_IMAGES } from "../../../assets/images";
+import { newsImage } from "../../../assets/images";
 
 const ALL_CATEGORY = "Semua Koleksi";
 const nf = new Intl.NumberFormat("id-ID");
@@ -25,16 +25,18 @@ function pickSpotlight(books) {
 }
 
 function EventCard({ event }) {
-  const image = NEWS_IMAGES[event.image];
+  const image = newsImage(event.image);
+  const [imageFailed, setImageFailed] = useState(false);
   return (
     <article className={styles.event}>
-      <div className={styles.eventMedia}>{image && <img src={image} alt="" />}</div>
+      <div className={styles.eventMedia}>{image && !imageFailed && <img src={image} alt="" onError={() => setImageFailed(true)} />}</div>
 
       <div className={styles.eventBody}>
         <p className={styles.eventMeta}>
-          <b>{event.date}</b>
-          <span>{event.badge}</span>
-          <span>{event.meta}</span>
+          <b>{event.tag}</b>
+          <span>{event.date}</span>
+          {event.badge && <span>{event.badge}</span>}
+          {event.meta && <span>{event.meta}</span>}
         </p>
         <h3>{event.title}</h3>
         <p className={styles.eventDesc}>{event.desc}</p>

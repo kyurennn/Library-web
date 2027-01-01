@@ -19,6 +19,7 @@ import EditBook from "./features/admin/pages/edit-book";
 import AdminHome from "./features/admin/pages/admin-home";
 import StaffManager from "./features/admin/pages/staff-manager";
 import RoomReservation from "./features/admin/pages/room-reservation";
+import NewsManager from "./features/admin/pages/news-manager";
 
 
 export default function App() {
@@ -59,6 +60,7 @@ export default function App() {
               <Route path="edit-book/:id" element={<EditBook />} />
               <Route path="dashboard" element={<AdminHome />} />
               <Route path="reservations" element={<RoomReservation />} />
+              <Route path="news" element={<NewsManager />} />
               <Route path="staff" element={<StaffManager />} />
               <Route path="staff-management" element={<StaffManager />} />
             </Route>
