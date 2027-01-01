@@ -1,102 +1,55 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import styles from "./homepage.module.css";
+import ui from "../components/ui.module.css";
 
+import BookCover from "../components/BookCover";
+import BookGrid, { ViewToggle } from "../components/BookGrid";
+import PageHero from "../components/PageHero";
+import SearchPanel from "../components/SearchPanel";
+import { ChevronRightIcon } from "../components/icons";
 import { useFetch } from "../../../hooks/useFetch";
 import DataState from "../../../components/DataState";
 import { getBooks, getEvents, getLibrary } from "../../../api/library";
-import { COVERS, NEWS_IMAGES } from "../../../assets/images";
+import { NEWS_IMAGES } from "../../../assets/images";
 
 const ALL_CATEGORY = "Semua Koleksi";
 const nf = new Intl.NumberFormat("id-ID");
 
-const SearchIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </svg>
-);
-const UserIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-  </svg>
-);
-const GridIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-  </svg>
-);
-const ListIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M3 10h18M9 4v16" />
-  </svg>
-);
-const ChevronIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m9 6 6 6-6 6" />
-  </svg>
-);
-
-function BookCover({ book }) {
-  const src = COVERS[book.cover];
-  if (src) {
-    return <img className={styles.coverImg} src={src} alt={`Sampul ${book.title}`} />;
-  }
-  return (
-    <div
-      className={styles.coverFallback}
-      style={{
-        background: `linear-gradient(160deg, ${book.from}, ${book.to})`,
-        color: book.dark ? "#0f172a" : "#fff",
-      }}
-    >
-      <strong>{book.title}</strong>
-      <span>{book.author}</span>
-    </div>
-  );
+/** Tiga sampul di kepala halaman; utamakan buku yang tidak ada di rak "Latest Catalog". */
+function pickSpotlight(books) {
+  const withImage = books.filter((b) => b.coverType === "image");
+  return [...withImage.filter((b) => !b.featured), ...withImage.filter((b) => b.featured), ...books]
+    .filter((b, i, all) => all.indexOf(b) === i)
+    .slice(0, 3);
 }
 
 function EventCard({ event }) {
   const image = NEWS_IMAGES[event.image];
   return (
-    <article className={styles.eventCard}>
-      <div className={styles.eventMedia}>
-        {image ? (
-          <img src={image} alt={event.title} />
-        ) : (
-          <div className={styles.eventMediaFallback} />
-        )}
-        <span className={styles.eventDate}>{event.date}</span>
-        <span className={styles.eventBadge}>{event.badge}</span>
-      </div>
+    <article className={styles.event}>
+      <div className={styles.eventMedia}>{image && <img src={image} alt="" />}</div>
 
       <div className={styles.eventBody}>
-        <div className={styles.eventMetaRow}>
-          <span className={styles.eventTag}>{event.tag}</span>
-          <span className={styles.eventMeta}>{event.meta}</span>
-        </div>
-        <h3 className={styles.eventTitle}>{event.title}</h3>
+        <p className={styles.eventMeta}>
+          <b>{event.date}</b>
+          <span>{event.badge}</span>
+          <span>{event.meta}</span>
+        </p>
+        <h3>{event.title}</h3>
         <p className={styles.eventDesc}>{event.desc}</p>
 
         <div className={styles.eventFooter}>
-          {event.footerText ? <span className={styles.eventFooterText}>{event.footerText}</span> : <span />}
           {event.action.type === "button" ? (
-            <button
-              type="button"
-              className={`${styles.eventBtn} ${event.action.primary ? styles.eventBtnPrimary : ""}`}
-            >
+            <button type="button" className={`${ui.btn} ${ui.small} ${event.action.primary ? ui.primary : ""}`}>
               {event.action.label}
             </button>
           ) : (
-            <a href="#" className={styles.readMore}>
-              {event.action.label} <ChevronIcon />
+            <a href="#" className={ui.textLink}>
+              {event.action.label} <ChevronRightIcon size={15} />
             </a>
           )}
+          {event.footerText && <span>{event.footerText}</span>}
         </div>
       </div>
     </article>
@@ -133,7 +86,7 @@ export default function Homepage() {
 
   if (loading || error) {
     return (
-      <main className={styles.page}>
+      <main className={`${ui.container} ${ui.main}`}>
         <DataState
           loading={loading}
           error={error}
@@ -150,6 +103,7 @@ export default function Homepage() {
 
   const { categories, stats } = libraryReq.data;
   const events = eventsReq.data;
+  const spotlight = pickSpotlight(booksReq.data);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -161,138 +115,69 @@ export default function Homepage() {
   };
 
   return (
-    <main className={styles.page}>
-      <section className={styles.hero}>
-        <div>
-          <h1 className={styles.heroTitle}>Explore Our Collections</h1>
-          <p className={styles.heroSub}>
-            Jelajahi {nf.format(stats.totalCollection)}+ pustaka fisik, naskah riset langka, dan e-book interaktif.
-          </p>
-        </div>
-
-        <div className={styles.stats}>
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>TOTAL KOLEKSI</span>
-            <span className={styles.statValue}>{nf.format(stats.totalCollection)} Buku</span>
-          </div>
-          <div className={styles.statDivider} />
-          <div className={styles.stat}>
-            <span className={styles.statLabel}>TOTAL JUDUL</span>
-            <span className={styles.statValue}>{nf.format(stats.totalTitles)} Judul</span>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.searchPanel}>
-        <form onSubmit={handleSearchSubmit}>
-        </form>
-        <div className={styles.searchRow}>
-          <label className={`${styles.input} ${styles.inputGrow}`}>
-            <SearchIcon />
-            <input
-              type="text"
-              placeholder="Cari Judul Buku, Topik, atau Kata Kunci..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <label className={`${styles.input} ${styles.inputAuthor}`}>
-            <UserIcon />
-            <input
-              type="text"
-              placeholder="Nama Penulis..."
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-            />
-          </label>
-        </div>
-        <div className={styles.categoryRow}>
-          <span className={styles.categoryLabel}>KATEGORI:</span>
-          <div className={styles.chips}>
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`${styles.chip} ${c === category ? styles.chipActive : ""}`}
-                onClick={() => setCategory(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>Latest Catalog</h2>
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            <Link
-              to="/catalog"
-              style={{
-                color: "#22d3ee",
-                textDecoration: "none",
-                fontSize: "14px",
-                fontWeight: "600",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
-            >
-              Lihat Semua Katalog <ChevronIcon />
-            </Link>
-            <div className={styles.viewToggle}>
-              <button
-                type="button"
-                aria-label="Tampilan grid"
-                className={view === "grid" ? styles.viewActive : ""}
-                onClick={() => setView("grid")}
-              >
-                <GridIcon />
-              </button>
-              <button
-                type="button"
-                aria-label="Tampilan list"
-                className={view === "list" ? styles.viewActive : ""}
-                onClick={() => setView("list")}
-              >
-                <ListIcon />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {filteredBooks.length === 0 ? (
-          <p className={styles.empty}>Tidak ada buku yang cocok dengan pencarian Anda.</p>
-        ) : (
-          <div className={view === "grid" ? styles.bookGrid : styles.bookList}>
-            {filteredBooks.map((book) => (
-              <Link key={book.id} to={`/catalog/${book.id}`} className={styles.bookCard}>
-                <div className={styles.coverWrap}>
-                  <BookCover book={book} />
-                </div>
-                <div className={styles.bookInfo}>
-                  <span className={styles.bookCategory}>{book.category.toUpperCase()}</span>
-                  <h3 className={styles.bookTitle}>{book.title}</h3>
-                  {view === "list" && <p className={styles.bookAuthor}>{book.author}</p>}
-                </div>
+    <main className={ui.main}>
+      <PageHero
+        ambient={spotlight.length > 0 && <BookCover book={spotlight.at(-1)} />}
+        title="Explore Our Collections"
+        sub={`Jelajahi ${nf.format(stats.totalCollection)}+ pustaka fisik, naskah riset langka, dan e-book interaktif.`}
+        stats={[
+          { label: "Total koleksi buku", value: nf.format(stats.totalCollection) },
+          { label: "Total judul", value: nf.format(stats.totalTitles) },
+        ]}
+        aside={
+          <div className={styles.fan}>
+            {spotlight.map((book) => (
+              <Link key={book.id} to={`/catalog/${book.id}`} aria-label={book.title}>
+                <BookCover book={book} />
               </Link>
             ))}
           </div>
+        }
+      />
+
+      <div className={ui.container}>
+        <SearchPanel
+          query={query}
+          onQuery={setQuery}
+          author={author}
+          onAuthor={setAuthor}
+          categories={categories}
+          category={category}
+          onCategory={setCategory}
+          onSubmit={handleSearchSubmit}
+        />
+
+        <section className={ui.section}>
+          <div className={ui.sectionHead}>
+            <h2 className={ui.sectionTitle}>Latest Catalog</h2>
+            <div className={styles.headActions}>
+              <Link to="/catalog" className={ui.textLink}>
+                Lihat Semua Katalog <ChevronRightIcon size={15} />
+              </Link>
+              <ViewToggle view={view} onChange={setView} />
+            </div>
+          </div>
+
+          {filteredBooks.length === 0 ? (
+            <p className={ui.empty}>Tidak ada buku terbaru yang cocok. Tekan Cari Buku untuk mencari di seluruh katalog.</p>
+          ) : (
+            <BookGrid books={filteredBooks} view={view} />
+          )}
+        </section>
+
+        {events.length > 0 && (
+          <section className={ui.section}>
+            <div className={ui.sectionHead}>
+              <h2 className={ui.sectionTitle}>Event &amp; News</h2>
+            </div>
+            <div className={styles.events}>
+              {events.map((ev) => (
+                <EventCard key={ev.id} event={ev} />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
-
-
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>Event &amp; News</h2>
-        </div>
-        <div className={styles.eventGrid}>
-          {events.map((ev) => (
-            <EventCard key={ev.id} event={ev} />
-          ))}
-        </div>
-      </section>
+      </div>
     </main>
   );
 }

@@ -30,7 +30,9 @@ export const dayOffsetOf = (date) => Math.round((midnight(date) - midnight(new D
 
 export function toBook(b) {
   const style = b.cover.style ?? {};
-  const hasImage = b.cover.type === "IMAGE" && Boolean(b.cover.key);
+  // URL dari admin didahulukan daripada gambar bawaan
+  const cover = b.cover.type === "IMAGE" ? b.cover.url || b.cover.key : null;
+  const hasImage = Boolean(cover);
   return {
     id: b.id,
     title: b.title,
@@ -44,9 +46,10 @@ export function toBook(b) {
     shelf: b.shelf,
     location: [b.shelf, b.locationDetail].filter(Boolean).join(", "),
     synopsis: b.synopsis ?? "",
-    // Tanpa gambar bawaan, sampul digambar dari judul (mis. buku baru dari admin)
+    // Tanpa gambar, sampul digambar dari judul (mis. buku baru dari admin)
     coverType: hasImage ? "image" : "graphic",
-    cover: hasImage ? b.cover.key : null,
+    cover,
+    coverUrl: b.cover.url ?? "",
     from: style.from ?? "#2563eb",
     to: style.to ?? "#1e3a8a",
     dark: style.dark ?? false,

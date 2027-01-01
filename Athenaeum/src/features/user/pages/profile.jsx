@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./profile.module.css";
+import ui from "../components/ui.module.css";
+import PageHero from "../components/PageHero";
+import { BookIcon } from "../components/icons";
 import { useAuth } from "../../auth/AuthContext";
 import { isApiMode } from "../../../api/client";
 import { changePassword, getMe, updateMe } from "../../../api/library";
 
 import MF from "../../../assets/profile/MF.jpg";
+import imgRuangan from "../../../assets/ruangan/ruangan-pribadi.jpg";
 
 const fmtJoined = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
@@ -14,7 +18,7 @@ const MOCK_USER = {
   email: "kane@email.com",
   memberId: "LIB-2026-0142",
   role: "Anggota",
-  badge: "MEMBER READER",
+  badge: "Member Reader",
   joinedAt: "12 Agustus 2026",
   avatar: MF,
 };
@@ -22,11 +26,11 @@ const MOCK_USER = {
 const MIN_PASSWORD = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function Field({ label, children }) {
+function Field({ label, ...input }) {
   return (
-    <label className={styles.field}>
-      <span className={styles.fieldLabel}>{label}</span>
-      {children}
+    <label className={ui.field}>
+      {label}
+      <input className={ui.control} {...input} />
     </label>
   );
 }
@@ -34,10 +38,7 @@ function Field({ label, children }) {
 function Notice({ status }) {
   if (!status) return null;
   return (
-    <p
-      role="status"
-      className={`${styles.notice} ${status.type === "error" ? styles.noticeError : styles.noticeOk}`}
-    >
+    <p role="status" className={`${ui.notice} ${status.type === "error" ? ui.noticeError : ""}`}>
       {status.text}
     </p>
   );
@@ -151,130 +152,75 @@ export default function Profile() {
   };
 
   return (
-    <main className={styles.page}>
-      <header className={styles.head}>
-        <h1 className={styles.title}>Profil Saya</h1>
-        <p className={styles.sub}>Kelola data akun dan keamanan akun Anda.</p>
-      </header>
-
-      <div className={styles.layout}>
-        <aside className={styles.profileCard}>
-          {USER.avatar ? (
-            <img className={styles.avatar} src={USER.avatar} alt={`Foto ${saved.name}`} />
-          ) : (
-            <span className={styles.avatar} aria-hidden="true">
-              {saved.name.slice(0, 2).toUpperCase()}
-            </span>
-          )}
-          <h2 className={styles.profileName}>{saved.name}</h2>
-          <span className={styles.badge}>{USER.badge}</span>
-
-          <dl className={styles.infoList}>
-            <div className={styles.infoItem}>
-              <dt>ID ANGGOTA</dt>
-              <dd>{USER.memberId}</dd>
+    <main className={ui.main}>
+      <PageHero
+        ambient={<img src={USER.avatar || imgRuangan} alt="" />}
+        title="Profil Saya"
+        sub="Kelola data akun dan keamanan akun Anda."
+        aside={
+          <section className={styles.card} aria-label="Kartu anggota">
+            <div className={styles.cardTop}>
+              <span><BookIcon size={18} /> Athenaeum Digital</span>
+              <span>{USER.badge}</span>
             </div>
-            <div className={styles.infoItem}>
-              <dt>EMAIL</dt>
-              <dd>{saved.email}</dd>
-            </div>
-            <div className={styles.infoItem}>
-              <dt>BERGABUNG</dt>
-              <dd>{USER.joinedAt}</dd>
-            </div>
-          </dl>
-
-          <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
-            Keluar
-          </button>
-        </aside>
-
-        <div className={styles.forms}>
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Data Diri</h2>
-            <p className={styles.panelSub}>Perbarui nama dan email yang terdaftar.</p>
-
-            <form onSubmit={handleProfileSubmit} noValidate>
-              <div className={styles.grid2}>
-                <Field label="NAMA LENGKAP">
-                  <input
-                    className={styles.control}
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    autoComplete="name"
-                  />
-                </Field>
-                <Field label="EMAIL">
-                  <input
-                    className={styles.control}
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                  />
-                </Field>
-                <Field label="ID ANGGOTA">
-                  <input className={styles.control} type="text" value={USER.memberId} disabled readOnly />
-                </Field>
-                <Field label="PERAN">
-                  <input className={styles.control} type="text" value={USER.role} disabled readOnly />
-                </Field>
+            <div className={styles.cardOwner}>
+              {USER.avatar ? (
+                <img className={styles.avatar} src={USER.avatar} alt={`Foto ${saved.name}`} />
+              ) : (
+                <span className={styles.avatar} aria-hidden="true">{saved.name.slice(0, 2).toUpperCase()}</span>
+              )}
+              <div>
+                <h2>{saved.name}</h2>
+                <p>{saved.email}</p>
               </div>
-
-              <Notice status={profileStatus} />
-
-              <button type="submit" className={styles.primaryBtn}>
-                Simpan Perubahan
-              </button>
-            </form>
-          </section>
-
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Ubah Kata Sandi</h2>
-            <p className={styles.panelSub}>Gunakan minimal {MIN_PASSWORD} karakter.</p>
-
-            <form onSubmit={handlePasswordSubmit} noValidate>
-              <div className={styles.grid2}>
-                <div className={styles.span2}>
-                  <Field label="KATA SANDI SAAT INI">
-                    <input
-                      className={styles.control}
-                      type="password"
-                      value={currentPw}
-                      onChange={(e) => setCurrentPw(e.target.value)}
-                      autoComplete="current-password"
-                    />
-                  </Field>
-                </div>
-                <Field label="KATA SANDI BARU">
-                  <input
-                    className={styles.control}
-                    type="password"
-                    value={newPw}
-                    onChange={(e) => setNewPw(e.target.value)}
-                    autoComplete="new-password"
-                  />
-                </Field>
-                <Field label="ULANGI KATA SANDI BARU">
-                  <input
-                    className={styles.control}
-                    type="password"
-                    value={repeatPw}
-                    onChange={(e) => setRepeatPw(e.target.value)}
-                    autoComplete="new-password"
-                  />
-                </Field>
+            </div>
+            <dl>
+              <div>
+                <dt>ID anggota</dt>
+                <dd>{USER.memberId}</dd>
               </div>
-
-              <Notice status={passwordStatus} />
-
-              <button type="submit" className={styles.primaryBtn}>
-                Ubah Kata Sandi
-              </button>
-            </form>
+              <div>
+                <dt>Bergabung</dt>
+                <dd>{USER.joinedAt}</dd>
+              </div>
+            </dl>
           </section>
-        </div>
+        }
+      >
+        <button type="button" className={`${ui.btn} ${ui.danger} ${styles.logout}`} onClick={handleLogout}>
+          Keluar
+        </button>
+      </PageHero>
+
+      <div className={`${ui.container} ${styles.forms}`}>
+        <section className={ui.panel}>
+          <h2 className={ui.panelTitle}>Data Diri</h2>
+          <p className={ui.panelSub}>Perbarui nama dan email yang terdaftar.</p>
+
+          <form className={styles.form} onSubmit={handleProfileSubmit} noValidate>
+            <Field label="Nama lengkap" type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            <div className={styles.pair}>
+              <Field label="ID anggota" type="text" value={USER.memberId} disabled readOnly />
+              <Field label="Peran" type="text" value={USER.role} disabled readOnly />
+            </div>
+            <Notice status={profileStatus} />
+            <button type="submit" className={`${ui.btn} ${ui.primary}`}>Simpan Perubahan</button>
+          </form>
+        </section>
+
+        <section className={ui.panel}>
+          <h2 className={ui.panelTitle}>Ubah Kata Sandi</h2>
+          <p className={ui.panelSub}>Gunakan minimal {MIN_PASSWORD} karakter.</p>
+
+          <form className={styles.form} onSubmit={handlePasswordSubmit} noValidate>
+            <Field label="Kata sandi saat ini" type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} autoComplete="current-password" />
+            <Field label="Kata sandi baru" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+            <Field label="Ulangi kata sandi baru" type="password" value={repeatPw} onChange={(e) => setRepeatPw(e.target.value)} autoComplete="new-password" />
+            <Notice status={passwordStatus} />
+            <button type="submit" className={`${ui.btn} ${ui.primary}`}>Ubah Kata Sandi</button>
+          </form>
+        </section>
       </div>
     </main>
   );

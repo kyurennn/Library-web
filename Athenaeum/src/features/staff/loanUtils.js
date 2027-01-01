@@ -8,7 +8,7 @@
  * borrowOffset = selisih hari tanggal pinjam terhadap hari ini (negatif = di masa lalu),
  * sehingga data contoh selalu terlihat "aktual" kapan pun aplikasi dibuka.
  */
-import { COVERS } from "../../assets/images";
+import { coverImage } from "../../assets/images";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -41,8 +41,8 @@ export const initials = (name) =>
 export const shelfOf = (book) => (book?.location ?? "").split(",")[0] || "-";
 
 /** Hanya buku yang memiliki file cover gambar */
-export const hasImageCover = (book) => book.coverType === "image" && Boolean(COVERS[book.cover]);
-export const coverSrc = (book) => (book && hasImageCover(book) ? COVERS[book.cover] : null);
+export const hasImageCover = (book) => book.coverType === "image" && Boolean(coverImage(book.cover));
+export const coverSrc = (book) => (book && hasImageCover(book) ? coverImage(book.cover) : null);
 
 /**
  * Ubah data mentah loans.json menjadi objek siap pakai:

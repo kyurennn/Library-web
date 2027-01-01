@@ -326,60 +326,6 @@
 /* ═══════════════════════════════════════════
    4. TABEL STAF
 ═══════════════════════════════════════════ */
-.tableResponsive {
-  width: 100%;
-  overflow-x: auto;
-  border: 1px solid #16223b;
-  border-radius: 12px;
-  background: #080f1e;
-}
-
-.staffTable {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 13.5px;
-}
-
-.staffTable thead {
-  background: #111d33;
-}
-
-.staffTable th {
-  padding: 12px 16px;
-  color: #8492a8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  border-bottom: 1px solid #1c2a44;
-  white-space: nowrap;
-}
-
-.staffTable td {
-  padding: 14px 16px;
-  border-bottom: 1px solid #131d31;
-  vertical-align: middle;
-}
-
-.tableRow {
-  transition: background 0.15s ease;
-}
-
-.tableRow:hover {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.tableRow:last-child td {
-  border-bottom: none;
-}
-
-.tdCenter {
-  text-align: center;
-  color: #64748b;
-  font-weight: 600;
-}
-
 .staffIdentity {
   display: flex;
   align-items: center;
@@ -520,79 +466,83 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 6px;
 }
 
 .actionBtnEdit {
-  background: transparent;
-  border: none;
+  padding: 6px 10px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
   color: #38bdf8;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: all 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .actionBtnEdit:hover {
-  color: #7dd3fc;
-  background: rgba(56, 189, 248, 0.08);
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.6);
 }
 
 .actionBtnDeactivate {
-  background: transparent;
-  border: none;
-  color: #f59e0b;
+  padding: 6px 10px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
+  color: #fbbf24;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: all 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .actionBtnDeactivate:hover {
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.08);
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.6);
 }
 
 .actionBtnActivate {
-  background: transparent;
-  border: none;
-  color: #10b981;
+  padding: 6px 10px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 8px;
+  color: #34d399;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: all 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .actionBtnActivate:hover {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.08);
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.6);
 }
 
 .actionBtnDelete {
-  background: transparent;
-  border: none;
+  padding: 6px 10px;
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-radius: 8px;
   color: #fb7185;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: all 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .actionBtnDelete:hover {
-  color: #f43f5e;
-  background: rgba(244, 63, 94, 0.08);
+  background: rgba(244, 63, 94, 0.2);
+  border-color: rgba(244, 63, 94, 0.6);
 }
 
 .tableFooter {
@@ -610,13 +560,6 @@
   font-size: 12px;
   line-height: 1.4;
   max-width: 650px;
-}
-
-.footerCountNote {
-  margin: 0;
-  color: #8492a8;
-  font-size: 12.5px;
-  font-weight: 500;
 }
 
 .emptyRow {

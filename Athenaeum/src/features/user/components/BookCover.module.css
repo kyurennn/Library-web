@@ -1,0 +1,104 @@
+.cover {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: var(--raised);
+  border-radius: 4px 10px 10px 4px;
+  box-shadow: 0 14px 28px rgba(2, 6, 18, 0.5);
+}
+
+/* Lipatan punggung buku */
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.28) 3%, rgba(255, 255, 255, 0.08) 5%, transparent 9%);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Ukuran memakai cqi supaya proporsinya sama di kartu kecil maupun halaman detail */
+.graphic {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4cqi;
+  width: 100%;
+  height: 100%;
+  padding: 10cqi 9cqi 11cqi 12cqi;
+  background: radial-gradient(circle at 85% 20%, var(--from), var(--mid) 55%, var(--to));
+  color: #fff;
+}
+
+.graphic strong {
+  position: relative;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  font-size: 11.5cqi;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.graphic span {
+  position: relative;
+  color: var(--ink);
+  font-size: 5.6cqi;
+  font-weight: 700;
+}
+
+.pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.themeAntarmuka {
+  --from: #0e6a8c;
+  --mid: #0b3f5f;
+  --to: #06213a;
+  --ink: #8be4f7;
+}
+
+.themeOtomasi {
+  --from: #6b2bb0;
+  --mid: #42187f;
+  --to: #200a47;
+  --ink: #ddc2ff;
+}
+
+.themeUX {
+  --from: #b01a4a;
+  --mid: #760e33;
+  --to: #38051a;
+  --ink: #fec0cc;
+}
+
+.themePemimpi {
+  --from: #0d6b62;
+  --mid: #074840;
+  --to: #032722;
+  --ink: #8ff0df;
+}
+
+.themeBumiManusia {
+  --from: #7a5222;
+  --mid: #4a2f12;
+  --to: #231405;
+  --ink: #ecd199;
+}

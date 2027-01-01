@@ -225,7 +225,16 @@
 .control input::placeholder {
   color: #475569;
 }
-
+/* Tutup warna bawaan browser saat autofill */
+.control input:-webkit-autofill,
+.control input:-webkit-autofill:hover,
+.control input:-webkit-autofill:focus,
+.control input:-webkit-autofill:active {
+  -webkit-text-fill-color: #f1f5f9;
+  -webkit-box-shadow: 0 0 0 1000px #070d1b inset;
+  box-shadow: 0 0 0 1000px #070d1b inset;
+  caret-color: #f1f5f9;
+}
 .toggleBtn,
 .linkBtn {
   background: none;

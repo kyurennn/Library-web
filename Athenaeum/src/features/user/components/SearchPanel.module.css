@@ -1,0 +1,50 @@
+.panel {
+  position: relative;
+  box-shadow: 0 20px 44px rgba(2, 6, 18, 0.4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.input {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.input svg {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  color: var(--accent);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.input input {
+  padding-left: 48px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chips {
+    flex-wrap: nowrap;
+    margin-inline: -18px;
+    padding-inline: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

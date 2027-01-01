@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import styles from "./loans.module.css";
 import { useFetch } from "../../../hooks/useFetch";
+import Pagination from "../../../components/Pagination";
+import table from "../../../components/DataTable.module.css";
+import { usePagination } from "../../../hooks/usePagination";
 import DataState from "../../../components/DataState";
 import { createLoan, getBooks, getLoans, returnLoan } from "../../../api/library";
 import { isApiMode } from "../../../api/client";
@@ -120,6 +123,7 @@ function LoansContent({ books, loanData }) {
           r.member.id.toLowerCase().includes(q))
     );
   }, [rows, filter, query]);
+  const pagination = usePagination(visible, `${filter}|${query}`);
 
   /* ---------- AKSI ---------- */
   const handleReturn = async (row) => {
@@ -288,86 +292,83 @@ function LoansContent({ books, loanData }) {
           />
         </div>
 
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>NO</th>
-                <th>BUKU &amp; KOLEKSI</th>
-                <th>PEMINJAM</th>
-                <th>TANGGAL PINJAM</th>
-                <th>JATUH TEMPO</th>
-                <th>STATUS</th>
-                <th>DENDA</th>
-                <th>AKSI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.length === 0 && (
+        <div className={table.card}>
+          <div className={table.scroll}>
+            <table className={`${table.table} ${styles.table}`}>
+              <thead>
                 <tr>
-                  <td colSpan={8} className={styles.empty}>
-                    Tidak ada pinjaman yang cocok dengan filter.
-                  </td>
+                  <th className={table.no}>NO</th>
+                  <th>BUKU &amp; KOLEKSI</th>
+                  <th>PEMINJAM</th>
+                  <th>TANGGAL PINJAM</th>
+                  <th>JATUH TEMPO</th>
+                  <th>STATUS</th>
+                  <th>DENDA</th>
+                  <th>AKSI</th>
                 </tr>
-              )}
-              {visible.map((r, i) => (
-                <tr key={r.id}>
-                  <td className={styles.no}>{i + 1}</td>
-                  <td>
-                    <div className={styles.book}>
-                      <BookThumb book={r.book} width={36} height={48} />
-                      <div>
-                        <strong>{r.book.title}</strong>
-                        <span>
-                          {r.book.author} · {shelfOf(r.book)}
-                        </span>
+              </thead>
+              <tbody>
+                {visible.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className={styles.empty}>
+                      Tidak ada pinjaman yang cocok dengan filter.
+                    </td>
+                  </tr>
+                )}
+                {pagination.rows.map((r, i) => (
+                  <tr key={r.id}>
+                    <td className={table.no}>{pagination.start + i + 1}</td>
+                    <td>
+                      <div className={styles.book}>
+                        <BookThumb book={r.book} width={36} height={48} />
+                        <div>
+                          <strong>{r.book.title}</strong>
+                          <span>
+                            {r.book.author} · {shelfOf(r.book)}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div className={styles.person}>
-                      <span className={styles.avatar}>{initials(r.member.name)}</span>
-                      <div>
-                        <strong>{r.member.name}</strong>
-                        <span>{r.member.id}</span>
+                    </td>
+                    <td>
+                      <div className={styles.person}>
+                        <span className={styles.avatar}>{initials(r.member.name)}</span>
+                        <div>
+                          <strong>{r.member.name}</strong>
+                          <span>{r.member.id}</span>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className={styles.date}>{fmtShort.format(r.borrowDate)}</td>
-                  <td className={styles.date}>{fmtShort.format(r.dueDate)}</td>
-                  <td>
-                    <span className={styles.pill} data-tone={r.status.tone}>
-                      <i /> {r.status.label}
-                    </span>
-                  </td>
-                  <td>
-                    {r.status.fine > 0 ? (
-                      <span className={styles.fine}>{fmtRupiah(r.status.fine)}</span>
-                    ) : (
-                      <span className={styles.noFine}>—</span>
-                    )}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.returnBtn}
-                      disabled={busyId === r.id}
-                      onClick={() => handleReturn(r)}
-                      aria-label={`Tandai "${r.book.title}" oleh ${r.member.name} sudah dikembalikan`}
-                    >
-                      <ReturnIcon /> Dikembalikan
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className={styles.tableFoot}>
-            <span>
-              Menampilkan {visible.length} dari {rows.length} sirkulasi pinjaman
-            </span>
-            <span>Diperbarui otomatis · {fmtShort.format(today)}</span>
+                    </td>
+                    <td className={styles.date}>{fmtShort.format(r.borrowDate)}</td>
+                    <td className={styles.date}>{fmtShort.format(r.dueDate)}</td>
+                    <td>
+                      <span className={styles.pill} data-tone={r.status.tone}>
+                        <i /> {r.status.label}
+                      </span>
+                    </td>
+                    <td>
+                      {r.status.fine > 0 ? (
+                        <span className={styles.fine}>{fmtRupiah(r.status.fine)}</span>
+                      ) : (
+                        <span className={styles.noFine}>—</span>
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className={styles.returnBtn}
+                        disabled={busyId === r.id}
+                        onClick={() => handleReturn(r)}
+                        aria-label={`Tandai "${r.book.title}" oleh ${r.member.name} sudah dikembalikan`}
+                      >
+                        <ReturnIcon /> Dikembalikan
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+          <Pagination pagination={pagination} unit="pinjaman" totalAll={rows.length} />
         </div>
       </section>
 

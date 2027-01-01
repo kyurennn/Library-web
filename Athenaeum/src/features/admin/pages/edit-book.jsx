@@ -6,6 +6,7 @@ import { getCategories, updateBook } from "../../../api/library";
 import { useFetch } from "../../../hooks/useFetch";
 import CategoryPicker from "./category-picker";
 import { isApiMode } from "../../../api/client";
+import { coverImage } from "../../../assets/images";
 
 function getInitials(text) {
   if (!text) return "BK";
@@ -30,6 +31,7 @@ export default function EditBook() {
     year: bookData?.year || "",
     shelf: bookData?.shelf || "",
     status: bookData?.status || "tersedia",
+    coverUrl: bookData?.coverUrl || "",
     categoryId: isApiMode ? bookData?.categoryId : bookData?.category,
   }));
   const categoryRequest = useFetch(getCategories);
@@ -89,6 +91,13 @@ export default function EditBook() {
       errors.shelf = "Lokasi rak wajib diisi.";
     }
 
+    const coverUrl = formValues.coverUrl.trim();
+    if (coverUrl && !/^https?:\/\/\S+$/.test(coverUrl)) {
+      errors.coverUrl = "URL sampul harus diawali http:// atau https://.";
+    } else if (coverUrl.length > 500) {
+      errors.coverUrl = "URL sampul maksimal 500 karakter.";
+    }
+
     return errors;
   };
 
@@ -112,6 +121,10 @@ export default function EditBook() {
           shelf: formValues.shelf.trim(),
           categoryId: selectedCategory.id,
           status: formValues.status === "tersedia" ? "AVAILABLE" : "UNAVAILABLE",
+          // Dikosongkan: kembali ke gambar bawaan, atau sampul dari judul
+          ...(formValues.coverUrl.trim()
+            ? { coverType: "IMAGE", coverUrl: formValues.coverUrl.trim() }
+            : { coverUrl: null }),
         });
         updateAdminBook(formatBookItem(saved));
         navigate("/admin/books");
@@ -229,6 +242,31 @@ export default function EditBook() {
                 )}
               </div>
             </div>
+
+            {/* Sampul Buku */}
+            {isApiMode && (
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel} htmlFor="cover-url">URL SAMPUL (OPSIONAL)</label>
+                <input
+                  id="cover-url"
+                  type="url"
+                  className={`${styles.formInput} ${formErrors.coverUrl ? styles.inputError : ""}`}
+                  placeholder="https://contoh.com/sampul.jpg"
+                  value={formValues.coverUrl}
+                  onChange={(e) => handleInputChange("coverUrl", e.target.value)}
+                />
+                {formErrors.coverUrl && (
+                  <span className={styles.formErrorText}>{formErrors.coverUrl}</span>
+                )}
+                {coverImage(formValues.coverUrl.trim()) && (
+                  <img
+                    src={coverImage(formValues.coverUrl.trim())}
+                    alt="Pratinjau sampul"
+                    style={{ width: 80, height: 112, objectFit: "cover", borderRadius: 8, marginTop: 8 }}
+                  />
+                )}
+              </div>
+            )}
 
             {/* Kategori Koleksi */}
             <CategoryPicker
