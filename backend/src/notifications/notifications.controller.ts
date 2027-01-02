@@ -10,7 +10,7 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Daftar inbox notifikasi pengguna' })
+  @ApiOperation({ summary: 'Daftar inbox notifikasi; pengingat pinjaman, antrean, dan ruangan dibuat otomatis' })
   findAll(@CurrentUser() user: AuthUser) {
     return this.notifications.findAll(user);
   }
