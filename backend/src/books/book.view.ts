@@ -13,6 +13,7 @@ export function toBookView(book: BookWithCategory, activeLoans: number) {
   return {
     id: book.id,
     title: book.title,
+    hasEbook: Boolean(book.ebookUrl),
     author: book.author,
     isbn: book.isbn,
     category: { id: book.category.id, name: book.category.name },
@@ -28,6 +29,7 @@ export function toBookView(book: BookWithCategory, activeLoans: number) {
     status: book.status,
     inCatalog: book.inCatalog,
     featured: book.featured,
+    coverUrl: book.coverUrl,
     cover: { type: book.coverType, key: book.coverKey, url: book.coverUrl, style: book.coverStyle },
   };
 }

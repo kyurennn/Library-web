@@ -1,9 +1,18 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthUser } from '../common/decorators/current-user.decorator';
+import { ACTIVE_WINDOW_MS } from '../locations/library-zones';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateFriendRequestDto } from './dto/friend.dto';
+import { isOnline } from './online';
 
 const MEMBER_SELECT = { id: true, name: true, memberCode: true } as const;
+// Status online dan zona hanya untuk teman yang sudah diterima.
+const FRIEND_SELECT = {
+  ...MEMBER_SELECT,
+  avatarUrl: true,
+  lastSeenAt: true,
+  location: { select: { zone: true, updatedAt: true } },
+} as const;
 
 @Injectable()
 export class FriendsService {
@@ -16,19 +25,25 @@ export class FriendsService {
         OR: [{ requesterId: user.id }, { addresseeId: user.id }],
       },
       include: {
-        requester: { select: MEMBER_SELECT },
-        addressee: { select: MEMBER_SELECT },
+        requester: { select: FRIEND_SELECT },
+        addressee: { select: FRIEND_SELECT },
       },
       orderBy: { updatedAt: 'desc' },
     });
 
+    const now = Date.now();
     return rows.map((row) => {
       const other = row.requesterId === user.id ? row.addressee : row.requester;
+      const location = other.location;
       return {
         id: row.id,
         name: other.name,
         memberCode: other.memberCode,
         status: 'accepted' as const,
+        avatarUrl: other.avatarUrl,
+        isOnline: isOnline(other.lastSeenAt, now),
+        // Kosong bila teman tidak berbagi lokasi atau posisinya sudah lama
+        zone: location && now - location.updatedAt.getTime() <= ACTIVE_WINDOW_MS ? location.zone : null,
       };
     });
   }

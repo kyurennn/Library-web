@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -22,6 +22,14 @@ export class ReservationsController {
   @ApiOperation({ summary: 'Ajukan reservasi ruangan (anggota)' })
   create(@Body() dto: CreateReservationDto, @CurrentUser() user: AuthUser) {
     return this.reservations.create(dto, user);
+  }
+
+  @Roles('MEMBER')
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Batalkan reservasi sendiri sebelum sesi dimulai' })
+  cancel(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.reservations.cancel(id, user);
   }
 
   @Roles('STAFF')

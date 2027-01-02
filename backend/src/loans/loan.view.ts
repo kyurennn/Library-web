@@ -61,6 +61,8 @@ export function toLoanView(loan: LoanWithDetails, finePerDay: number, now: Date 
     fineAmount: loan.fineAmount,
     finePaidAt: loan.finePaidAt?.toISOString() ?? null,
     finePaymentMethod: loan.finePaymentMethod ?? null,
+    fineSubmittedAt: loan.fineSubmittedAt?.toISOString() ?? null,
+    fineSubmittedMethod: loan.fineSubmittedMethod ?? null,
     fineEstimate,
   };
 }

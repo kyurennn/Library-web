@@ -102,6 +102,12 @@ export class CreateBookDto {
   @IsEnum(CoverType)
   coverType?: CoverType;
 
+  @ApiPropertyOptional({ description: 'URL dari POST /uploads/pdf. Isi null untuk melepas e-book.', nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  ebookUrl?: string | null;
+
   @ApiPropertyOptional({ example: 'LP' })
   @IsOptional()
   @Sanitize()

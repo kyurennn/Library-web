@@ -40,6 +40,33 @@ export class ReservationsService {
     });
   }
 
+  async cancel(id: number, user: AuthUser): Promise<void> {
+    if (id < 1 || id > 2147483647) throw new BadRequestException('ID reservasi tidak valid.');
+    const requesterId = user.id;
+    await this.transaction(async tx => {
+      const current = await tx.reservation.findUnique({
+        where: { id, requesterId },
+        select: { date: true, status: true, slot: { select: { startTime: true } } },
+      });
+      if (!current) throw new NotFoundException('Reservasi tidak ditemukan.');
+      if (current.status !== 'PENDING' && current.status !== 'APPROVED') {
+        throw new ConflictException('Reservasi ini tidak bisa dibatalkan.');
+      }
+      this.assertNotStarted(current.date, current.slot.startTime);
+      const result = await tx.reservation.deleteMany({ where: { id, requesterId, status: current.status } });
+      if (!result.count) throw new ConflictException('Reservasi telah berubah. Muat ulang riwayat.');
+    });
+  }
+
+  private assertNotStarted(date: Date, startTime: string) {
+    const now = new Date();
+    if (date < todayLocal(now)) throw new BadRequestException('Tanggal reservasi sudah lewat.');
+    const [hours, minutes] = startTime.split(':').map(Number);
+    // Geser jam mulai sesi ke tengah malam agar perbandingan tetap memakai zona waktu todayLocal.
+    const shifted = new Date(now.getTime() - (hours * 60 + minutes) * 60_000);
+    if (todayLocal(shifted) >= date) throw new BadRequestException('Sesi sudah dimulai atau berakhir.');
+  }
+
   approve(id: number, user: AuthUser) {
     return this.review(id, user, 'APPROVED');
   }
@@ -81,12 +108,7 @@ export class ReservationsService {
 
     const slot = await tx.timeSlot.findUnique({ where: { id: slotId } });
     if (!slot) throw new NotFoundException('Sesi tidak ditemukan.');
-    const now = new Date();
-    if (date < todayLocal(now)) throw new BadRequestException('Tanggal reservasi sudah lewat.');
-    const [hours, minutes] = slot.startTime.split(':').map(Number);
-    // Geser jam mulai sesi ke tengah malam agar perbandingan tetap memakai zona waktu todayLocal.
-    const shifted = new Date(now.getTime() - (hours * 60 + minutes) * 60_000);
-    if (todayLocal(shifted) >= date) throw new BadRequestException('Sesi sudah dimulai atau berakhir.');
+    this.assertNotStarted(date, slot.startTime);
 
     const conflict = await tx.reservation.findFirst({
       where: { roomId, date, slotId, status: 'APPROVED' },

@@ -9,6 +9,8 @@ describe('RoomsController', () => {
       code: 'meeting-a',
       name: 'Ruangan Meeting A',
       type: 'MEETING',
+      category: 'Studio bersama',
+      imageUrl: 'https://cdn.example/meeting.jpg',
       capacityMin: 4,
       capacityMax: 8,
       location: 'Lantai 3 · Sayap Barat',
@@ -49,6 +51,7 @@ describe('RoomsController', () => {
 
     expect(res.date).toBeNull();
     expect(res.rooms).toHaveLength(2);
+    expect(res.rooms[0]).toMatchObject({ category: 'Studio bersama', imageUrl: 'https://cdn.example/meeting.jpg' });
     expect(res.rooms[0].bookedSlotIds).toEqual([]);
     expect(res.timeSlots[0].label).toBe('08:00–10:00');
     expect(prisma.reservation.findMany).not.toHaveBeenCalled();

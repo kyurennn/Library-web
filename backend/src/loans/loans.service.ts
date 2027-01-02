@@ -20,9 +20,13 @@ const listFormat = new Intl.ListFormat('id', { type: 'disjunction' });
 export class LoansService {
   constructor(private readonly prisma: PrismaService) {}
 
+  rules() {
+    return getLoanRules(this.prisma);
+  }
+
   private async listViews(where: Prisma.LoanWhereInput) {
     const [rules, rows] = await Promise.all([
-      getLoanRules(this.prisma),
+      this.rules(),
       this.prisma.loan.findMany({ where, include: loanInclude, orderBy: [{ borrowedAt: 'desc' }, { id: 'desc' }] }),
     ]);
     return rows.map((row) => toLoanView(row, rules.finePerDay));
@@ -43,7 +47,7 @@ export class LoansService {
   }
 
   async create(dto: CreateLoanDto, user: AuthUser) {
-    const rules = await getLoanRules(this.prisma);
+    const rules = await this.rules();
     const durationDays = dto.durationDays ?? rules.defaultDuration;
     if (!rules.durations.includes(durationDays)) {
       throw new BadRequestException(`Lama peminjaman harus ${listFormat.format(rules.durations.map(String))} hari.`);
@@ -186,11 +190,12 @@ export class LoansService {
     });
   }
 
+  /** Anggota mengajukan pembayaran; lunas setelah petugas memanggil confirmFine. */
   async payFine(id: number, dto: PayFineDto, user: AuthUser) {
     if (id < 1 || id > 2147483647) throw new BadRequestException('ID peminjaman tidak valid.');
     return this.prisma.$transaction(async (tx) => {
       const where = { id, memberId: user.id };
-      // Nominal berasal dari pengembalian. Satu UPDATE bersyarat mencegah pelunasan ganda.
+      // Nominal berasal dari pengembalian. Satu UPDATE bersyarat mencegah pengajuan ganda.
       const result = await tx.loan.updateMany({
         where: {
           ...where,
@@ -198,18 +203,42 @@ export class LoansService {
           returnedAt: { not: null },
           fineAmount: { gt: 0 },
           finePaidAt: null,
+          fineSubmittedAt: null,
         },
-        data: { finePaidAt: new Date(), finePaymentMethod: dto.method },
+        data: { fineSubmittedAt: new Date(), fineSubmittedMethod: dto.method },
       });
       const loan = await tx.loan.findFirst({ where, include: loanInclude });
       if (!loan) throw new NotFoundException('Peminjaman tidak ditemukan.');
       if (result.count === 0) {
         if (loan.finePaidAt) throw new ConflictException('Denda sudah lunas.');
+        if (loan.fineSubmittedAt) throw new ConflictException('Pembayaran sudah diajukan dan menunggu konfirmasi petugas.');
         if (loan.status !== 'RETURNED' || !loan.returnedAt) {
           throw new ConflictException('Kembalikan buku sebelum melunasi denda.');
         }
         throw new ConflictException('Tidak ada denda yang perlu dibayar.');
       }
+      return toLoanView(loan, (await getLoanRules(tx)).finePerDay);
+    });
+  }
+
+  async confirmFine(id: number) {
+    if (id < 1 || id > 2147483647) throw new BadRequestException('ID peminjaman tidak valid.');
+    return this.prisma.$transaction(async (tx) => {
+      const target = await tx.loan.findUnique({
+        where: { id },
+        select: { finePaidAt: true, fineSubmittedAt: true, fineSubmittedMethod: true },
+      });
+      if (!target) throw new NotFoundException('Peminjaman tidak ditemukan.');
+      if (target.finePaidAt) throw new ConflictException('Denda sudah lunas.');
+      if (!target.fineSubmittedAt) throw new ConflictException('Anggota belum mengajukan pembayaran denda ini.');
+
+      // finePaidAt: null mencegah dua petugas mengonfirmasi bersamaan
+      const result = await tx.loan.updateMany({
+        where: { id, finePaidAt: null },
+        data: { finePaidAt: new Date(), finePaymentMethod: target.fineSubmittedMethod },
+      });
+      if (result.count === 0) throw new ConflictException('Denda sudah lunas.');
+      const loan = await tx.loan.findUniqueOrThrow({ where: { id }, include: loanInclude });
       return toLoanView(loan, (await getLoanRules(tx)).finePerDay);
     });
   }

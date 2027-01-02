@@ -22,6 +22,8 @@ const loanRow = {
   renewalCount: 0,
   finePaidAt: null,
   finePaymentMethod: null,
+  fineSubmittedAt: null,
+  fineSubmittedMethod: null,
   status: 'ACTIVE',
   book: {
     id: 1,
@@ -46,6 +48,7 @@ function makeService(rules: Partial<typeof RULES> = {}) {
     loan: {
       findMany: jest.fn().mockResolvedValue([loanRow]),
       findUnique: jest.fn().mockResolvedValue(loanRow),
+      findUniqueOrThrow: jest.fn(),
       findFirst: jest.fn().mockResolvedValue(null),
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn().mockImplementation(({ data }) => ({ ...loanRow, ...data })),
@@ -291,20 +294,20 @@ describe('LoansService.extend', () => {
 
 describe('LoansService.payFine', () => {
   const returned = { ...loanRow, status: 'RETURNED', fineAmount: 2000, returnedAt: new Date() };
-  it.each(['QRIS', 'VA', 'LOKET'] as const)('mencatat %s dengan waktu server', async (method) => {
+  it.each(['QRIS', 'VA', 'LOKET'] as const)('mengajukan %s dengan waktu server, belum lunas', async (method) => {
     const { service, prisma } = makeService();
     prisma.loan.updateMany.mockResolvedValue({ count: 1 });
-    prisma.loan.findFirst.mockResolvedValue({ ...returned, finePaidAt: new Date(), finePaymentMethod: method });
+    prisma.loan.findFirst.mockResolvedValue({ ...returned, fineSubmittedAt: new Date(), fineSubmittedMethod: method });
     expect(await service.payFine(10, { method }, memberUser)).toMatchObject({
-      finePaidAt: new Date().toISOString(), finePaymentMethod: method, fineAmount: 2000,
+      fineSubmittedAt: new Date().toISOString(), fineSubmittedMethod: method, finePaidAt: null, fineAmount: 2000,
     });
     expect(prisma.loan.updateMany).toHaveBeenCalledWith({
-      where: { id: 10, memberId: 4, status: 'RETURNED', returnedAt: { not: null }, finePaidAt: null, fineAmount: { gt: 0 } },
-      data: { finePaidAt: new Date(), finePaymentMethod: method },
+      where: { id: 10, memberId: 4, status: 'RETURNED', returnedAt: { not: null }, finePaidAt: null, fineSubmittedAt: null, fineAmount: { gt: 0 } },
+      data: { fineSubmittedAt: new Date(), fineSubmittedMethod: method },
     });
   });
-  it.each([loanRow, { ...returned, fineAmount: 0 }, { ...returned, finePaidAt: new Date() }])(
-    'menolak denda berjalan, nol, atau lunas %#', async (row) => {
+  it.each([loanRow, { ...returned, fineAmount: 0 }, { ...returned, finePaidAt: new Date() }, { ...returned, fineSubmittedAt: new Date() }])(
+    'menolak denda berjalan, nol, lunas, atau sudah diajukan %#', async (row) => {
       const { service, prisma } = makeService();
       prisma.loan.updateMany.mockResolvedValue({ count: 0 });
       prisma.loan.findFirst.mockResolvedValue(row);
@@ -317,4 +320,51 @@ describe('LoansService.payFine', () => {
     await expect(service.payFine(10, { method: 'VA' }, memberUser)).rejects.toThrow(NotFoundException);
     expect(prisma.loan.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 10, memberId: 4 } }));
   });
+});
+
+describe('LoansService.confirmFine', () => {
+  const submitted = {
+    ...loanRow, status: 'RETURNED', fineAmount: 2000, returnedAt: new Date(), fineSubmittedAt: new Date(), fineSubmittedMethod: 'VA',
+  };
+
+  it('melunasi dengan metode yang diajukan anggota', async () => {
+    const { service, prisma } = makeService();
+    prisma.loan.findUnique.mockResolvedValue(submitted);
+    prisma.loan.updateMany.mockResolvedValue({ count: 1 });
+    prisma.loan.findUniqueOrThrow.mockResolvedValue({ ...submitted, finePaidAt: new Date(), finePaymentMethod: 'VA' });
+    expect(await service.confirmFine(10)).toMatchObject({ finePaidAt: new Date().toISOString(), finePaymentMethod: 'VA' });
+    expect(prisma.loan.updateMany).toHaveBeenCalledWith({
+      where: { id: 10, finePaidAt: null },
+      data: { finePaidAt: new Date(), finePaymentMethod: 'VA' },
+    });
+  });
+
+  it.each([{ ...submitted, fineSubmittedAt: null }, { ...submitted, finePaidAt: new Date() }])(
+    'menolak yang belum diajukan atau sudah lunas %#', async (row) => {
+      const { service, prisma } = makeService();
+      prisma.loan.findUnique.mockResolvedValue(row);
+      await expect(service.confirmFine(10)).rejects.toThrow(ConflictException);
+      expect(prisma.loan.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('menolak bila petugas lain lebih dulu mengonfirmasi', async () => {
+    const { service, prisma } = makeService();
+    prisma.loan.findUnique.mockResolvedValue(submitted);
+    prisma.loan.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.confirmFine(10)).rejects.toThrow(ConflictException);
+  });
+
+  it('menolak pinjaman yang tidak ada', async () => {
+    const { service, prisma } = makeService();
+    prisma.loan.findUnique.mockResolvedValue(null);
+    await expect(service.confirmFine(10)).rejects.toThrow(NotFoundException);
+  });
+});
+
+it('mengembalikan aturan database yang dipakai saat membuat pinjaman', async () => {
+  const { service, prisma } = makeService({ durations: [5, 10], defaultDuration: 5, maxActiveLoans: 4 });
+  expect(await service.rules()).toEqual({ ...RULES, durations: [5, 10], defaultDuration: 5, maxActiveLoans: 4 });
+  await expect(service.create({ bookId: 1, durationDays: 7 }, memberUser)).rejects.toThrow(BadRequestException);
+  expect(prisma.loan.create).not.toHaveBeenCalled();
 });

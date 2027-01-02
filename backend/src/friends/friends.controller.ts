@@ -11,7 +11,7 @@ export class FriendsController {
   constructor(private readonly friends: FriendsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Daftar teman yang sudah diterima' })
+  @ApiOperation({ summary: 'Daftar teman yang sudah diterima, lengkap dengan status online dan zonanya' })
   listFriends(@CurrentUser() user: AuthUser) {
     return this.friends.listFriends(user);
   }
