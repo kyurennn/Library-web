@@ -39,7 +39,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Patch('me')
-  @ApiOperation({ summary: 'Ubah nama / email sendiri' })
+  @ApiOperation({ summary: 'Ubah username / nama / email sendiri' })
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.auth.updateProfile(user, dto);
   }

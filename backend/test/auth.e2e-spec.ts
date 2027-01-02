@@ -94,6 +94,21 @@ describeDb('Auth (e2e)', () => {
     await api().patch('/api/auth/me').set(auth).send({ email: 'bukan-email' }).expect(400);
   });
 
+  it('PATCH /api/auth/me mengganti username; yang sudah dipakai atau terlalu pendek ditolak', async () => {
+    const { accessToken } = (await login('e2e-member', 'Rahasia123').expect(200)).body;
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    const patch = (username: string) => api().patch('/api/auth/me').set(auth).send({ username });
+    const taken = await patch('E2E-STAFF').expect(409);
+    expect(taken.body.message).toBe('Username sudah dipakai.');
+    await patch('ab').expect(400);
+
+    // Huruf besar/kecil username sendiri boleh diubah, dan token lama tetap berlaku
+    const ok = await patch('E2E-Member').expect(200);
+    expect(ok.body.username).toBe('E2E-Member');
+    await login('e2e-member', 'Rahasia123').expect(200);
+    await patch('e2e-member').expect(200);
+  });
+
   it('PATCH /api/auth/password: sandi lama salah ditolak, berhasil lalu bisa login dengan sandi baru', async () => {
     const { accessToken } = (await login('e2e-staff', 'Rahasia123').expect(200)).body;
     const auth = { Authorization: `Bearer ${accessToken}` };

@@ -15,6 +15,9 @@ function makeService() {
       create: jest.fn().mockImplementation(({ data }) =>
         Promise.resolve({ id: 7, isActive: true, avatarUrl: null, staffCode: null, shift: null, createdAt: new Date('2027-01-01'), ...data }),
       ),
+      update: jest.fn().mockImplementation(({ where, data }) =>
+        Promise.resolve({ id: where.id, username: 'kane', name: 'Kane', email: 'kane@email.com', role: 'MEMBER', shift: null, ...data }),
+      ),
     },
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('token-abc') };
@@ -98,5 +101,34 @@ describe('AuthService.register', () => {
     const { prisma, service } = makeService();
     prisma.user.create.mockRejectedValueOnce(new Error('db mati'));
     await expect(service.register(dto)).rejects.toThrow('db mati');
+  });
+});
+
+describe('AuthService.updateProfile', () => {
+  const auth = { id: 7, username: 'kane', name: 'Kane', email: 'kane@email.com', role: 'MEMBER' } as const;
+
+  it('mengganti username setelah memastikan tidak dipakai akun lain (abaikan huruf besar/kecil)', async () => {
+    const { prisma, service } = makeService();
+    const res = await service.updateProfile(auth, { username: 'Dapa' });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+      where: { username: { equals: 'Dapa', mode: 'insensitive' }, NOT: { id: 7 } },
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 7 }, data: { username: 'Dapa' } });
+    expect(res.username).toBe('Dapa');
+  });
+
+  it('409 jika username sudah dipakai, tanpa mengubah apa pun', async () => {
+    const { prisma, service } = makeService();
+    mockFindFirst(prisma, { username: true });
+    await expect(service.updateProfile(auth, { username: 'dapa', name: 'dapa' })).rejects.toThrow(
+      new ConflictException('Username sudah dipakai.'),
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('username tidak disentuh bila tidak dikirim', async () => {
+    const { prisma, service } = makeService();
+    await service.updateProfile(auth, { email: 'Baru@Email.com' });
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 7 }, data: { email: 'baru@email.com' } });
   });
 });

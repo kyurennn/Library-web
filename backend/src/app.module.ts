@@ -14,6 +14,7 @@ import { LoansModule } from './loans/loans.module';
 import { LocationsModule } from './locations/locations.module';
 import { MembersModule } from './members/members.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { PresenceModule } from './presence/presence.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { SavedBooksModule } from './saved-books/saved-books.module';
@@ -44,6 +45,7 @@ import { AiModule } from './ai/ai.module';
     LocationsModule,
     MembersModule,
     NotificationsModule,
+    PresenceModule,
     RoomsModule,
     ReservationsModule,
     SavedBooksModule,
