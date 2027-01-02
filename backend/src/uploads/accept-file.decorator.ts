@@ -13,7 +13,7 @@ import type { Response } from 'express';
 import type { UploadKind } from './uploads.service';
 
 // 10 MB = batas per file di paket gratis Cloudinary
-const MAX_MB: Record<UploadKind, number> = { image: 5, pdf: 10 };
+const MAX_MB: Record<UploadKind, number> = { image: 5, avatar: 2, pdf: 10 };
 
 /** Mengganti pesan bawaan "File too large" dengan batas yang jelas. */
 @Catch(PayloadTooLargeException)

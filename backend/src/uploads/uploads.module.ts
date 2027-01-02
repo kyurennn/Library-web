@@ -27,7 +27,7 @@ export class UploadsController {
   }
 }
 
-/** Dipakai bersama. Modul lain (mis. foto profil) cukup `imports: [UploadsModule]`, lalu pakai AcceptFile dan UploadsService. */
+/** Dipakai bersama. Modul lain (mis. foto profil di auth/avatar.ts) cukup `imports: [UploadsModule]`, lalu pakai AcceptFile dan UploadsService. */
 @Module({
   controllers: [UploadsController],
   providers: [UploadsService],
