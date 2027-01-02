@@ -1,7 +1,10 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { createAutoNotifications } from './auto-notifications';
 import { NotificationsService } from './notifications.service';
+
+jest.mock('./auto-notifications', () => ({ createAutoNotifications: jest.fn() }));
 
 const me: AuthUser = { id: 1, username: 'rayka', name: 'Rayka', email: 'rayka@t.id', role: 'MEMBER' };
 
@@ -30,9 +33,23 @@ describe('NotificationsService', () => {
     await expect(service.findAll(me)).resolves.toEqual(items);
     expect(prisma.notification.findMany).toHaveBeenCalledWith({
       where: { userId: 1 },
-      select: { id: true, type: true, title: true, message: true, isRead: true, createdAt: true },
+      select: { id: true, type: true, key: true, title: true, message: true, isRead: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
     });
+  });
+
+  it('findAll membuat pengingat lebih dulu, khusus anggota', async () => {
+    const { prisma, service } = makeService();
+    const create = jest.mocked(createAutoNotifications);
+    create.mockClear();
+    prisma.notification.findMany.mockResolvedValue([]);
+
+    await service.findAll({ ...me, role: 'STAFF' });
+    expect(create).not.toHaveBeenCalled();
+
+    await service.findAll(me);
+    expect(create).toHaveBeenCalledWith(prisma, 1);
+    expect(create.mock.invocationCallOrder[0]).toBeLessThan(prisma.notification.findMany.mock.invocationCallOrder[1]);
   });
 
   it('markAsRead menolak jika tidak ditemukan atau bukan milik user', async () => {
@@ -61,7 +78,7 @@ describe('NotificationsService', () => {
     expect(prisma.notification.update).toHaveBeenCalledWith({
       where: { id: 5 },
       data: { isRead: true },
-      select: { id: true, type: true, title: true, message: true, isRead: true, createdAt: true },
+      select: { id: true, type: true, key: true, title: true, message: true, isRead: true, createdAt: true },
     });
   });
 

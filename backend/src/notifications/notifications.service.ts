@@ -1,10 +1,12 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { createAutoNotifications } from './auto-notifications';
 
 const NOTIFICATION_SELECT = {
   id: true,
   type: true,
+  key: true,
   title: true,
   message: true,
   isRead: true,
@@ -15,7 +17,8 @@ const NOTIFICATION_SELECT = {
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(user: AuthUser) {
+  async findAll(user: AuthUser) {
+    if (user.role === 'MEMBER') await createAutoNotifications(this.prisma, user.id);
     return this.prisma.notification.findMany({
       where: { userId: user.id },
       select: NOTIFICATION_SELECT,
