@@ -81,13 +81,21 @@ export class AuthService {
   }
 
   async updateProfile(auth: AuthUser, dto: UpdateProfileDto) {
+    if (dto.username) {
+      const taken = await this.prisma.user.findFirst({ where: { username: { equals: dto.username, mode: 'insensitive' }, NOT: { id: auth.id } } });
+      if (taken) throw new ConflictException('Username sudah dipakai.');
+    }
     if (dto.email) {
       const taken = await this.prisma.user.findFirst({ where: { email: { equals: dto.email, mode: 'insensitive' }, NOT: { id: auth.id } } });
       if (taken) throw new ConflictException('Email sudah dipakai akun lain.');
     }
     const user = await this.prisma.user.update({
       where: { id: auth.id },
-      data: { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.email !== undefined ? { email: dto.email.toLowerCase() } : {}) },
+      data: {
+        ...(dto.username ? { username: dto.username } : {}),
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.email !== undefined ? { email: dto.email.toLowerCase() } : {}),
+      },
     });
     return toUserView(user);
   }

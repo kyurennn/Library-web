@@ -3,6 +3,14 @@ import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-valid
 import { Sanitize } from '../../common/utils/sanitize';
 
 export class UpdateProfileDto {
+  @ApiPropertyOptional({ example: 'kane', description: 'Username unik (huruf besar/kecil diabaikan).' })
+  @IsOptional()
+  @Sanitize()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(40)
+  username?: string;
+
   @ApiPropertyOptional({ example: 'Kane Fukukitaru' })
   @IsOptional()
   @Sanitize()
